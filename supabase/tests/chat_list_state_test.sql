@@ -8,7 +8,7 @@
 -- idempotent, never touch message receipts, and announce conversation.state to the caller's own topic only.
 
 begin;
-select plan(60);
+select plan(136);
 
 create schema if not exists tests;
 
@@ -403,6 +403,248 @@ reset role;
 set local role anon;
 select throws_ok(format($$ select public.set_conversation_pin(%L, true) $$, :'d'),
   '42501', null, 'anon cannot call the pin RPC');
+reset role;
+
+-- ------------------------------------------------------------- inbox() and inbox_summary(): D3
+
+-- The row of a conversation in the caller's inbox, one field of it.
+create or replace function tests.inbox_field(p_conv uuid, p_field text)
+returns text language sql as $$
+  select e ->> p_field
+    from jsonb_array_elements(public.inbox() -> 'conversations') e
+   where e ->> 'conversation_id' = p_conv::text;
+$$;
+create or replace function tests.inbox_rows()
+returns integer language sql as $$
+  select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations');
+$$;
+grant execute on function tests.inbox_field(uuid, text) to authenticated;
+grant execute on function tests.inbox_rows() to authenticated;
+
+-- Ana's direct chat with Bea has one unread (m1) and no state row; the group g is in her list too.
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'unread'), '1', 'D3 baseline: the direct chat shows its one unread');
+select is(tests.inbox_field(:'d', 'hidden'), 'false', 'D3 baseline: the direct chat is not hidden');
+reset role;
+
+select tests.act_as(:'ana');
+select public.hide_conversation(:'d');
+reset role;
+update public.conversation_states set hidden_at = clock_timestamp()
+ where member_id = :'ana' and conversation_id = :'d';
+
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'true', 'a hidden 1:1 is still in inbox() with hidden true');
+select is(tests.inbox_field(:'d', 'unread'), '0', 'a hidden 1:1 shows unread 0');
+select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'d'::text), 1, 'the hidden 1:1 row is still returned once');
+select is((public.inbox() ->> 'unread_total')::int, 0, 'the hidden 1:1 adds nothing to inbox().unread_total');
+select is((select unread_total from public.inbox_summary()), 0, 'nor to inbox_summary().unread_total');
+select is((select unread_conversations from public.inbox_summary()), 0, 'nor to inbox_summary().unread_conversations');
+select is(tests.inbox_field(:'d', 'pinned'), 'false', 'an unpinned hidden 1:1 is not pinned');
+reset role;
+
+-- Group pin: hidden is false for a group even with a state row, pinned is true.
+select tests.act_as(:'ana');
+select public.set_conversation_pin(:'g', true);
+reset role;
+
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'g', 'hidden'), 'false', 'a pinned group row is never hidden');
+select is(tests.inbox_field(:'g', 'pinned'), 'true', 'a pinned group row is pinned');
+select is(tests.inbox_field(:'d', 'pinned'), 'false', 'the unpinned direct row is not pinned');
+select is(tests.inbox_rows(), 2, 'inbox() still returns all rows (the hidden 1:1 and the group)');
+reset role;
+
+-- Pinning a hidden direct chat keeps hidden; unpinning it keeps hidden too.
+select tests.act_as(:'ana');
+select public.set_conversation_pin(:'d', true);
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'true', 'pinning a hidden direct chat keeps hidden true');
+select is(tests.inbox_field(:'d', 'pinned'), 'true', 'and sets pinned true');
+reset role;
+select is((select row(pinned_at is not null, hidden_at is not null)::text
+              from public.conversation_states where member_id = :'ana' and conversation_id = :'d'),
+  '(t,t)', 'the state row holds both pin and hide');
+
+select tests.act_as(:'ana');
+select public.set_conversation_pin(:'d', false);
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'true', 'unpinning a hidden direct chat leaves hidden true');
+select is(tests.inbox_field(:'d', 'pinned'), 'false', 'and clears pinned');
+reset role;
+select is((select row(pinned_at is not null, hidden_at is not null)::text
+              from public.conversation_states where member_id = :'ana' and conversation_id = :'d'),
+  '(f,t)', 'the state row keeps hidden_at only');
+
+-- Unhiding clears hidden; a pin survives and the old unread count returns.
+select tests.act_as(:'ana');
+select public.set_conversation_pin(:'d', true);
+select public.unhide_conversation(:'d');
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'false', 'unhiding clears hidden');
+select is(tests.inbox_field(:'d', 'pinned'), 'true', 'unhiding keeps the pin');
+select is(tests.inbox_field(:'d', 'unread'), '1', 'the old unread count returns on unhide');
+select is((public.inbox() ->> 'unread_total')::int, 1, 'the visible direct chat joins inbox().unread_total');
+select is((select unread_total from public.inbox_summary()), 1, 'and inbox_summary().unread_total');
+select is((select unread_conversations from public.inbox_summary()), 1, 'and its unread_conversations');
+reset role;
+select is((select row(pinned_at is not null, hidden_at is not null)::text
+              from public.conversation_states where member_id = :'ana' and conversation_id = :'d'),
+  '(t,f)', 'the state row keeps pinned_at only');
+
+-- Hide, then a new message from the other member: visible again with old + new unread.
+select tests.act_as(:'ana');
+select public.hide_conversation(:'d');
+reset role;
+update public.conversation_states set hidden_at = clock_timestamp()
+ where member_id = :'ana' and conversation_id = :'d';
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'true', 'hiding again hides the pinned direct chat');
+select is(tests.inbox_field(:'d', 'unread'), '0', 'and suppresses its unread');
+reset role;
+select tests.act_as(:'bea');
+select (public.send_message(:'d', 'Zweite', gen_random_uuid())).id as m2 \gset
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'false', 'a newer message makes the hidden 1:1 visible again');
+select is(tests.inbox_field(:'d', 'unread'), '2', 'with the old and the new unread counted (receipts were untouched)');
+select is(tests.inbox_field(:'d', 'pinned'), 'true', 'the pin survives the hide and the return');
+select is((public.inbox() ->> 'unread_total')::int, 2, 'the returned row counts in inbox().unread_total');
+select is((select unread_total from public.inbox_summary()), 2, 'and in inbox_summary().unread_total');
+select is((select unread_conversations from public.inbox_summary()), 1, 'in one unread conversation');
+reset role;
+
+-- Live-like sequence: hide, message, read. mark_read clears both receipts normally.
+select tests.act_as(:'ana');
+select public.mark_read(:'d') as cleared \gset
+reset role;
+select is(:'cleared'::int, 2, 'mark_read clears the old and the new unread after the return');
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'unread'), '0', 'the row is at 0 after mark_read');
+select is(tests.inbox_field(:'d', 'hidden'), 'false', 'and still visible');
+select is((public.inbox() ->> 'unread_total')::int, 0, 'inbox().unread_total is 0');
+select is((select unread_total from public.inbox_summary()), 0, 'inbox_summary().unread_total is 0');
+select is((select unread_conversations from public.inbox_summary()), 0, 'inbox_summary().unread_conversations is 0');
+reset role;
+
+-- Muted group + hidden 1:1 interplay.
+select tests.act_as(:'ana');
+select public.create_group('Mute', array[:'bea', :'cleo']::uuid[], gen_random_uuid()) as gm \gset
+reset role;
+select tests.act_as(:'bea');
+select public.send_message(:'gm', 'Gruß', gen_random_uuid());
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'gm', 'unread'), '1', 'the new group shows its one unread');
+select is(tests.inbox_field(:'gm', 'muted'), 'false', 'and is not muted yet');
+select is(tests.inbox_field(:'gm', 'hidden'), 'false', 'and is never hidden');
+reset role;
+
+-- Bea sends a third direct message; Ana hides d again, so the hidden row has unread suppressed.
+select tests.act_as(:'bea');
+select public.send_message(:'d', 'Dritte', gen_random_uuid());
+reset role;
+select tests.act_as(:'ana');
+select public.hide_conversation(:'d');
+reset role;
+update public.conversation_states set hidden_at = clock_timestamp()
+ where member_id = :'ana' and conversation_id = :'d';
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'true', 'the direct chat is hidden again with a new unread');
+select is((public.inbox() ->> 'unread_total')::int, 1, 'the unmuted group counts; the unmuted hidden direct row does not');
+select is((select unread_total from public.inbox_summary()), 1, 'inbox_summary() excludes the hidden direct row too');
+select is((select unread_conversations from public.inbox_summary()), 1, 'and counts only the group conversation');
+reset role;
+
+update public.chat_group_members set muted_until = 'infinity'
+ where conversation_id = :'gm' and member_id = :'ana';
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'gm', 'muted'), 'true', 'the group is muted');
+select is(tests.inbox_field(:'gm', 'unread'), '1', 'a muted group still shows its unread in the row');
+select is((public.inbox() ->> 'unread_total')::int, 0, 'a muted group and a hidden direct row are counted nowhere in inbox()');
+select is((select unread_total from public.inbox_summary()), 0, 'nor in inbox_summary().unread_total');
+select is((select unread_conversations from public.inbox_summary()), 0, 'nor in its unread_conversations');
+reset role;
+
+-- Unhiding while the group stays muted: only the direct chat's unread counts.
+select tests.act_as(:'ana');
+select public.unhide_conversation(:'d');
+reset role;
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'d', 'hidden'), 'false', 'unhiding makes the direct row visible');
+select is(tests.inbox_field(:'d', 'unread'), '1', 'with its new unread');
+select is((public.inbox() ->> 'unread_total')::int, 1, 'only the visible direct chat counts; the muted group stays out');
+select is((select unread_total from public.inbox_summary()), 1, 'inbox_summary().unread_total too');
+select is((select unread_conversations from public.inbox_summary()), 1, 'and one unread conversation');
+reset role;
+
+update public.chat_group_members set muted_until = null
+ where conversation_id = :'gm' and member_id = :'ana';
+select tests.act_as(:'ana');
+select is((public.inbox() ->> 'unread_total')::int, 2, 'unmuting the group adds its unread back');
+select is((select unread_total from public.inbox_summary()), 2, 'inbox_summary().unread_total counts both');
+select is((select unread_conversations from public.inbox_summary()), 2, 'and both conversations');
+reset role;
+
+-- A group row is never hidden even if a state row carries hidden_at.
+insert into public.conversation_states (member_id, conversation_id, hidden_at)
+values (:'ana', :'gm', now());
+select tests.act_as(:'ana');
+select is(tests.inbox_field(:'gm', 'hidden'), 'false', 'a group row stays hidden false with a hidden_at state row');
+select is(tests.inbox_field(:'gm', 'unread'), '1', 'and keeps its normal unread');
+select is((public.inbox() ->> 'unread_total')::int, 2, 'and still counts in inbox().unread_total');
+reset role;
+
+-- Hide predicate boundary on Cleo's direct chat with Dora: a message at hidden_at is hidden, a newer one visible.
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+values (:'cd', :'dora', 'text', 'Grenze', gen_random_uuid(), timestamptz '2026-06-01 12:00:00+00');
+update public.conversations set last_message_at = timestamptz '2026-06-01 12:00:00+00' where id = :'cd';
+insert into public.conversation_states (member_id, conversation_id, hidden_at)
+values (:'cleo', :'cd', timestamptz '2026-06-01 12:00:00+00');
+select tests.act_as(:'cleo');
+select is(tests.inbox_field(:'cd', 'hidden'), 'true', 'a message at hidden_at is still hidden');
+select is(tests.inbox_field(:'cd', 'unread'), '0', 'and its unread is suppressed');
+reset role;
+
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+values (:'cd', :'dora', 'text', 'Danach', gen_random_uuid(), timestamptz '2026-06-01 12:00:01+00');
+update public.conversations set last_message_at = timestamptz '2026-06-01 12:00:01+00' where id = :'cd';
+select tests.act_as(:'cleo');
+select is(tests.inbox_field(:'cd', 'hidden'), 'false', 'a message one second newer makes it visible');
+select is(tests.inbox_field(:'cd', 'unread'), '2', 'and both messages count as unread');
+reset role;
+
+-- A departed read-only direct chat (Eva and Fay) follows the same predicate; pin survives hide and unhide.
+select tests.act_as(:'eva');
+select is(tests.inbox_field(:'df', 'hidden'), 'true', 'the departed direct chat is hidden from its existing state');
+select is(tests.inbox_field(:'df', 'pinned'), 'true', 'and pinned');
+select is(tests.inbox_field(:'df', 'unread'), '0', 'with unread 0');
+select public.unhide_conversation(:'df');
+select is(tests.inbox_field(:'df', 'hidden'), 'false', 'unhiding the departed direct chat clears hidden');
+select is(tests.inbox_field(:'df', 'pinned'), 'true', 'and keeps its pin');
+select public.hide_conversation(:'df');
+select is(tests.inbox_field(:'df', 'hidden'), 'true', 'hiding the departed direct chat hides it again');
+select is(tests.inbox_field(:'df', 'pinned'), 'true', 'and keeps its pin');
+reset role;
+
+-- A left or removed group member is not in the inbox even with a state row.
+insert into public.conversation_states (member_id, conversation_id, pinned_at)
+values (:'bea', :'g', now());
+insert into public.conversation_states (member_id, conversation_id, pinned_at)
+values (:'cleo', :'g', now());
+select tests.act_as(:'bea');
+select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'g'::text), 0,
+  'a member who left is not in the inbox even with a state row');
+reset role;
+select tests.act_as(:'cleo');
+select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'g'::text), 0,
+  'a removed member is not resurrected in the inbox by a state row');
 reset role;
 
 -- ------------------------------------------------------------- function grants
