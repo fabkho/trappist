@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { ownPin } from './support/karte'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * The signed-in shell on a phone: the tab bar, Mein Profil and Einstellungen, the
@@ -14,6 +15,7 @@ import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/suppor
 
 /** Signs `member` in through the form, reading the code out of the mailbox. */
 async function signIn(page: Page, member: Member) {
+  await seedFeatureIntroSeen(page, member.id)
   await emailCooldown()
   const before = await mailCount(member.email)
 

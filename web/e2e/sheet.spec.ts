@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * The member sheet under a finger in its content (#222): a finger up on the content grows the sheet
@@ -27,6 +28,7 @@ async function idOf(email: string): Promise<string> {
 
 /** Signs `email` in through the form, reading the code of the mail that this sign-in sends. */
 async function signInAs(page: Page, email: string) {
+  await seedFeatureIntroSeen(page, await idOf(email))
   // The dev server's Nuxt DevTools bar sits over the bottom of the screen, where the action area is.
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {

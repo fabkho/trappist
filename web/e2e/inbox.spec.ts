@@ -4,6 +4,7 @@ import { createInbox } from '../app/data/inbox'
 import { createProfile } from '../app/data/profile'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * Friends on a phone (SPEC.md §4.4, #15; the tab was the Inbox, the test ids
@@ -26,6 +27,7 @@ async function member(name: string): Promise<Member> {
 
 /** Signs `m` in through the form, reading the code out of the mailbox. */
 async function signIn(page: Page, m: Member) {
+  await seedFeatureIntroSeen(page, m.id)
   // The dev server's Nuxt DevTools bar sits over the bottom of the screen, where the tab bar is.
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {

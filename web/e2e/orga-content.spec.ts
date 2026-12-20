@@ -16,6 +16,7 @@ import {
   TEST_WEEKEND_PREFIX,
   uniqueEmail,
 } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * The Orga tab's content (SPEC.md §4.6, #23, #24; docs/parity.md "Orga · Inhalte"): Wochenenden
@@ -42,7 +43,8 @@ const CODE_PREFIX = 'OCT'
  * her in at the same moment: the code request can be refused as too soon, or a newer code can
  * replace hers. Either way: wait, then try again.
  */
-async function signInNina(page: Page) {
+async function signInNina(page: Page, memberId: string) {
+  await seedFeatureIntroSeen(page, memberId)
   for (let attempt = 1; ; attempt++) {
     try {
       await emailCooldown()
@@ -88,7 +90,7 @@ test.describe('Orga · Inhalte, as the host', () => {
     writeFileSync(SESSION, JSON.stringify({ cookies: [], origins: [] }))
     const context = await browser.newContext()
     const page = await context.newPage()
-    await signInNina(page)
+    await signInNina(page, ninaId)
     await context.storageState({ path: SESSION })
     await context.close()
   })

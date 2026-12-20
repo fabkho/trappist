@@ -2,6 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * The 1:1 chat and sharing a number (#16, #17), between two members of the
@@ -31,6 +32,7 @@ async function pair(): Promise<Pair> {
  * refreshing, so it cannot rotate the token out from under the page.
  */
 async function signInWithSession(page: Page, member: Member) {
+  await seedFeatureIntroSeen(page, member.id)
   const { data } = await member.client.auth.getSession()
   if (!data.session) throw new Error('Fixture member has no session')
   member.client.auth.stopAutoRefresh()

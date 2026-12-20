@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Member } from '../../tests/support/member'
+import { seedFeatureIntroSeen } from './feature-intro'
 
 /**
  * Hands a fixture member's session to the page before the app starts, the way
@@ -13,6 +14,7 @@ export async function signInWithSession(page: Page, member: Member): Promise<voi
   if (!data.session) throw new Error('Fixture member has no session')
   member.client.auth.stopAutoRefresh()
   const key = (member.client.auth as unknown as { storageKey: string }).storageKey
+  await seedFeatureIntroSeen(page, member.id)
   await page.addInitScript(
     ([storageKey, session]) => {
       if (!window.localStorage.getItem(storageKey)) window.localStorage.setItem(storageKey, session)

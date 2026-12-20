@@ -8,6 +8,7 @@ import {
   TEST_WEEKEND_PREFIX,
   uniqueEmail,
 } from '../../tests/support/stack'
+import { seedFeatureIntroSeen } from './feature-intro'
 
 /**
  * What the wizard flows share: a member who signed up through the screens, a
@@ -42,11 +43,17 @@ export async function signUpThroughScreens(
   await expect(page).toHaveURL(/\/verify$/)
   await page.getByTestId('verify.code').fill(await readMailedCode(email))
   await expect(page).not.toHaveURL(/\/(verify|sign-in|sign-up)$/)
+  const [row] = await sql<{ id: string }>('select id from auth.users where email = $1', [email])
+  if (!row) throw new Error(`No account for ${email}`)
+  await seedFeatureIntroSeen(page, row.id)
   return email
 }
 
 /** Signs a member in who already exists (made by a Node fixture). */
 export async function signInThroughScreens(page: Page, email: string): Promise<void> {
+  const [row] = await sql<{ id: string }>('select id from auth.users where email = $1', [email])
+  if (!row) throw new Error(`No account for ${email}`)
+  await seedFeatureIntroSeen(page, row.id)
   await page.goto('/')
   await page.getByTestId('signIn.email').fill(email)
   await page.getByTestId('signIn.submit').click()

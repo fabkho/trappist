@@ -3,6 +3,7 @@ import { createChat, newClientId } from '../app/data/chat'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { accountExists, createInviteCode, readMailedCode, sql } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * Deleting the account (#21), the one destructive journey: with members of the test's own
@@ -26,6 +27,7 @@ async function hideDevtools(page: Page) {
 
 /** The fixture's session, in the page's localStorage before the app starts. */
 async function signInWithSession(page: Page, member: Member) {
+  await seedFeatureIntroSeen(page, member.id)
   const { data } = await member.client.auth.getSession()
   if (!data.session) throw new Error('Fixture member has no session')
   member.client.auth.stopAutoRefresh()
