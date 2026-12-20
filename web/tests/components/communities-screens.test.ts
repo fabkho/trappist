@@ -1,7 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
-import CommunityRow from '~/components/communities/CommunityRow.vue'
 import type { CommunityRow as Row } from '~/data/communities'
 import { uiStubs } from './stubs'
 
@@ -15,7 +14,26 @@ import { uiStubs } from './stubs'
 const mocks = vi.hoisted(() => ({
   discovery: null as unknown as Record<string, unknown>,
   preview: null as unknown as Record<string, unknown>,
-  communityNew: { show: vi.fn() },
+  communityNew: null as unknown as {
+    open: boolean
+    title: string
+    description: string
+    picked: string[]
+    busy: boolean
+    error: string | null
+    photo: Blob | null
+    photoUrl: string | null
+    options: Array<{ id: string; name: string; avatarUrl: string | null }>
+    optionsLoading: boolean
+    optionsError: string | null
+    maxPicked: number
+    canCreate: boolean
+    reload: ReturnType<typeof vi.fn>
+    setPhoto: ReturnType<typeof vi.fn>
+    create: ReturnType<typeof vi.fn>
+    hide: ReturnType<typeof vi.fn>
+    show: ReturnType<typeof vi.fn>
+  },
   profile: { profile: { id: 'me' }, isComplete: true },
   session: { user: { id: 'me' } },
   realtime: null as unknown as Record<string, unknown>,
@@ -90,6 +108,10 @@ const ShellGate = defineComponent({
 const UiSkeleton = defineComponent({ props: { wave: Number }, setup: () => () => h('div') })
 const ErrorBanner = passthrough('p')
 const InboxGroupFace = defineComponent({ props: { title: String, photoUrl: String }, setup: (p) => () => h('span', { 'data-face': p.title }) })
+const UiField = passthrough('div')
+const UiTextArea = passthrough('div')
+const GroupMemberPicker = passthrough('div')
+const PhotoChoose = passthrough('i')
 
 const ui = () => ({
   ...uiStubs,
@@ -98,6 +120,10 @@ const ui = () => ({
   UiSkeleton,
   ErrorBanner,
   InboxGroupFace,
+  UiField,
+  UiTextArea,
+  GroupMemberPicker,
+  PhotoChoose,
 })
 
 async function screenDiscovery(over: Record<string, unknown> = {}) {
@@ -113,8 +139,6 @@ async function screenDiscovery(over: Record<string, unknown> = {}) {
     global: {
       components: {
         ...ui(),
-        CommunityRow,
-        CommunityNewSheet: passthrough('div'),
         UiEmptyState: passthrough('div'),
       },
     },
@@ -127,7 +151,32 @@ beforeEach(() => {
   navigateTo.mockReset()
   push.mockReset()
   replace.mockReset()
-  mocks.communityNew.show.mockReset()
+  const communityNew = reactive({
+    open: false,
+    title: '',
+    description: '',
+    picked: [] as string[],
+    busy: false,
+    error: null as string | null,
+    photo: null as Blob | null,
+    photoUrl: null as string | null,
+    options: [] as Array<{ id: string; name: string; avatarUrl: string | null }>,
+    optionsLoading: false,
+    optionsError: null as string | null,
+    maxPicked: 199,
+    get canCreate() {
+      return false
+    },
+    reload: vi.fn(),
+    setPhoto: vi.fn(),
+    create: vi.fn(async (): Promise<string | null> => null),
+    hide: vi.fn(),
+    show: vi.fn(),
+  })
+  communityNew.show.mockImplementation(() => {
+    communityNew.open = true
+  })
+  mocks.communityNew = communityNew
   mocks.profile = { profile: { id: 'me' }, isComplete: true }
   mocks.session = { user: { id: 'me' } }
 })
@@ -218,6 +267,8 @@ describe('the communities discovery page', () => {
 
     await wrapper.get('[data-testid="communities.create"]').trigger('click')
     expect(mocks.communityNew.show).toHaveBeenCalledOnce()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="communityNew"]').text()).toContain('Neue Community')
   })
 
   it('goes back to Friends from the top bar and sits behind the profile gate', async () => {
@@ -242,9 +293,8 @@ async function screenPreview(preview = vi.fn(async () => ({ data: row({ joined: 
   vi.stubGlobal('useRoute', () => ({ params: { id } }))
   vi.stubGlobal('useRouter', () => ({ push, replace }))
   const Page = (await import('~/pages/communities/[id].vue')).default
-  const CommunityPreview = (await import('~/components/communities/CommunityPreview.vue')).default
   const wrapper = mount(Page, {
-    global: { components: { ...ui(), CommunityPreview } },
+    global: { components: { ...ui() } },
   })
   await flushPromises()
   return { wrapper, store }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import CommunityPreview from '~/components/communities/CommunityPreview.vue'
 import { communities as copy } from '~/copy/communities'
 import type { CommunityRow } from '~/data/communities'
 import { useCommunitiesStore } from '~/stores/communities'
