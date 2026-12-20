@@ -183,8 +183,8 @@ function mount(kind) {
           <button class="photo" type="button" data-action="photo" aria-label="Bild wählen (optional)">${icon('camera', 26)}</button>
           <input type="file" accept="image/*" class="photo-file" hidden>
           <div>
-            <div class="label-line"><label class="mono" for="${kind}-name">${community ? 'Titel' : 'Name der Gruppe'}</label><span class="hint" id="${kind}-name-hint">Max. 60 Zeichen</span><output class="count name-count" for="${kind}-name"></output></div>
-            <input id="${kind}-name" class="name" aria-describedby="${kind}-name-hint" maxlength="60" required placeholder="${community ? 'z. B. Küchentisch' : 'z. B. Krimi-Runde'}" value="${blank ? '' : community ? 'Küchentisch' : 'Krimi-Runde'}">
+            <div class="label-line"><label class="mono" for="${kind}-name">${community ? 'Titel' : 'Name der Gruppe'}</label></div>
+            <input id="${kind}-name" class="name" maxlength="60" required placeholder="${community ? 'z. B. Küchentisch' : 'z. B. Krimi-Runde'}" value="${blank ? '' : community ? 'Küchentisch' : 'Krimi-Runde'}">
           </div>
         </div>
         ${picker(kind, community ? 'Mitglieder hinzufügen' : 'Wer ist dabei?', community ? 'Optional' : 'Mind. 2')}
@@ -219,7 +219,6 @@ function mount(kind) {
     (visible ? action('cancel') : action('reopen')).focus();
   };
   function updateForm() {
-    get('.name-count').textContent = `${[...name.value].length} / 60`;
     if (description) get('.desc-count').textContent = `${[...description.value].length} / 200`;
     const valid = Boolean(name.value.trim() && (community ? description.value.trim() : chosen.length >= 2));
     get('.footer .primary').disabled = !valid;
