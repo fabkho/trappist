@@ -11,6 +11,7 @@ import { translateProfileError } from '~/data/profile'
 import { matching } from '~/copy/matching'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
+import { clearMemberLocalState } from '~/utils/memberLocalState'
 
 export type PrefsStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -354,7 +355,7 @@ export const useSettingsStore = defineStore('settings', () => {
         deleteError.value = result.error
         return false
       }
-      forgetDevice(id)
+      clearMemberLocalState(id)
       resetPrefs()
       resetHidden()
       resetInSuggestions()
@@ -364,19 +365,6 @@ export const useSettingsStore = defineStore('settings', () => {
     } finally {
       deleteBusy.value = false
     }
-  }
-
-  /** Everything this device kept under her id (wizard draft, save queues). */
-  function forgetDevice(id: string) {
-    if (!import.meta.client) return
-    const storage = window.localStorage
-    const keys: string[] = []
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i)
-      // `….<id>`, or `….<id>.<tab>` for what is kept per tab (the chat's send queue).
-      if (key?.startsWith('trappist.') && (key.endsWith(`.${id}`) || key.includes(`.${id}.`))) keys.push(key)
-    }
-    for (const key of keys) storage.removeItem(key)
   }
 
   function resetPrefs() {
