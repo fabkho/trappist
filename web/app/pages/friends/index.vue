@@ -6,6 +6,7 @@ import { inbox as copy } from '~/copy/inbox'
 import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, sentenceParts } from '~/copy/matching'
 import { shell } from '~/copy/shell'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
+import SearchPill from '~/components/inbox/SearchPill.vue'
 import { useGroupNewStore } from '~/stores/groupNew'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
@@ -321,34 +322,13 @@ function toggleMembers() {
         </template>
       </header>
 
-      <div
-        class="mt-ms flex min-h-(--size-touch) items-center gap-ms rounded-pill bg-fill-strong"
-        :class="query ? 'pl-inset' : 'px-inset'"
-        data-testid="inbox.searchField"
-      >
-        <UiIcon name="search" :size="18" class="shrink-0 text-ink-muted" aria-hidden="true" />
-        <input
-          v-model="query"
-          type="search"
-          enterkeyhint="search"
-          autocomplete="off"
-          :placeholder="copy.search.placeholder"
-          :aria-label="copy.search.placeholder"
-          class="h-(--size-touch) min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-muted focus:outline-none"
-          data-testid="inbox.search"
-        />
-        <button
-          v-if="query"
-          type="button"
-          class="flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-muted"
-          :aria-label="copy.search.clear"
-          :title="copy.search.clear"
-          data-testid="inbox.searchClear"
-          @click="query = ''"
-        >
-          <UiIcon name="close" :size="18" aria-hidden="true" />
-        </button>
-      </div>
+      <SearchPill
+        v-model="query"
+        class="mt-ms"
+        testid="inbox.search"
+        :placeholder="copy.search.placeholder"
+        :clear-label="copy.search.clear"
+      />
 
       <div v-if="loading" class="mt-lg flex flex-col gap-lg" role="status" :aria-label="copy.loading" data-testid="inbox.skeleton">
         <UiSkeleton class="h-(--size-cover-xl) rounded-lg" />

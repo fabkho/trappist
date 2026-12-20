@@ -47,18 +47,16 @@ test('hand-made groups', async ({ browser }) => {
       return { page, context }
     }
 
-    // Friends and the two steps.
+    // Friends and the single idea B create sheet.
     let { page, context } = await open(i, '/friends', '[data-testid="inbox.newGroup"]')
     await shot(page, `new-friends-${theme}`)
     await page.getByTestId('inbox.newGroup').click()
     await expect(page.getByTestId('groupNew.picker')).toBeVisible()
-    await shot(page, `new-step1-empty-${theme}`)
-    await page.getByTestId(`groupNew.picker.option.${e.id}`).check()
-    await page.getByTestId(`groupNew.picker.option.${c.id}`).check()
-    await shot(page, `new-step1-${theme}`)
-    await page.getByTestId('groupNew.action').click()
+    await shot(page, `new-empty-${theme}`)
+    await page.getByTestId(`groupNew.picker.option.${e.id}`).click()
+    await page.getByTestId(`groupNew.picker.option.${c.id}`).click()
     await page.getByTestId('groupNew.title').fill('Sonntagsleser')
-    await shot(page, `new-step2-${theme}`)
+    await shot(page, `new-filled-${theme}`)
     await context.close()
 
     // The info sheet, as an admin.
