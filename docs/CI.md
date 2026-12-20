@@ -1,12 +1,15 @@
 # CI: what runs when
 
-GitHub Actions on the owner's private account has a fixed pool of 3,000 included minutes a month, shared by
-all private repositories and capped at $0 (CI stops when the pool is empty). Every job is billed in whole
-minutes, rounded up per job, plus its own runner setup. So the workflows here start as few jobs as they can,
-decide what to run in the trigger (GitHub matches `paths` without a runner: a skipped workflow costs
-nothing), and keep the one job a pull request needs under three minutes. Every job runs on `ubuntu-24.04`
-(pinned: GitHub moves `ubuntu-latest` to Ubuntu 26 from 19 October 2026) and has a `timeout-minutes`, so a
-hung run cannot eat the pool.
+GitHub Actions for `fabkho/trappist` runs on GitHub-hosted runners: the repository is public and the repository variable
+`CI_RUNNER=github` sends the heavy jobs straight to `ubuntu-24.04` (see "Runners"). Standard GitHub-hosted minutes on a
+public repository do not draw from the owner's private-repository included-minute pool, but the workflows keep the same
+budget discipline: every job is counted in whole runner minutes, rounded up per job, plus its own runner setup. So the
+workflows start as few jobs as they can, decide what to run in the trigger (GitHub matches `paths` without a runner: a
+skipped workflow costs nothing), and keep the one job a pull request needs under three minutes of wall time. Every job
+runs on `ubuntu-24.04` (pinned: GitHub moves `ubuntu-latest` to Ubuntu 26 from 19 October 2026) and has a
+`timeout-minutes`, so a hung run cannot eat the budget. The minute figures below are runner minutes ("billed" in the
+older tables); on the public repository standard runners cost $0, but the figures remain the wall-time budget and the
+cost if the repo were private again or on the Mac.
 
 **E2E rule (owner, 2026-10-14): never bloat CI with e2e.** A Playwright flow only for a member-visible flow that
 no cheaper test (Vitest, pgTAP) can guard; prefer extending an existing flow over a new spec file. The flows are
@@ -43,27 +46,30 @@ The release workflow, the release pull request and rollback are described in the
 workflow's own token starts no workflow anyway. That is why the user flows run in the release run instead
 (`flows`, below), where the deploy waits for them.
 
-## Runners: the Mac first, GitHub-hosted as the fallback
+## Runners: GitHub-hosted (`CI_RUNNER=github`), Mac only for a private repo
 
-The heavy jobs (`check` and `flows` in `ci.yml`, `flows` in `release.yml`) run on the owner's Mac, a
-self-hosted runner (`trappist-mac`, minutes free), when it is online, and on `ubuntu-24.04` when it is not.
-Everything small (`release-please`, `deploy`, `tokens`, `pnpm cache`) stays on GitHub: `deploy`
-holds the production secrets, which never go to the Mac. The repository is private; **a self-hosted runner never
-serves a public one** (a pull request from a fork would run its code on the Mac), so `runner.yml` answers
-"hosted" whenever the repo is public, whatever the variable says.
+The repository `fabkho/trappist` is **public**. Its heavy jobs (`check` and `flows` in `ci.yml`, `flows` in `release.yml`)
+run on GitHub-hosted `ubuntu-24.04`; the small jobs (`release-please`, `deploy`, `tokens`, `pnpm cache`) are hosted too.
+The repository variable `CI_RUNNER=github` makes the callers skip the `runner` picker job and puts every heavy job
+directly on `ubuntu-24.04`; set it with `gh variable set CI_RUNNER --body github`. `deploy` holds the production secrets
+and never goes to a self-hosted machine.
 
-**How the choice is made.** GitHub has no fallback for a self-hosted label: a job whose runner is off waits and is
-cancelled after 24 hours. So `runner.yml` (a called workflow, about 5 s on `ubuntu-24.04`, one billed minute) picks
-before the job runs. It reads the repository variable `RUNNER_HEARTBEAT`, which the Mac writes every minute
-(`~/actions-runner-trappist/heartbeat.sh`, launchd agent `com.fabkho.trappist-runner-heartbeat`, only while the
-runner process and Docker are up). Older than 3 minutes (asleep, off, offline, service stopped, OrbStack closed)
-means GitHub-hosted. No token with admin rights is stored in the repository: the Mac uses its own `gh` login, and
-a broken heartbeat falls to the hosted side. Worst case, the Mac goes off within the 3 minutes after a
-heartbeat: that job waits for it, and "Re-run" after `gh variable set CI_RUNNER --body github` runs it hosted.
+**A self-hosted runner never serves a public repository** (a pull request from a fork could run its code on the Mac), so
+the workflows enforce hosted for a public repo even if the variable is wrong: `ci.yml`/`release.yml` read `CI_RUNNER`,
+and their `runs-on` expression only selects `["self-hosted", "trappist-mac"]` when `github.event.repository.private` is true
+and `CI_RUNNER=self-hosted`; `runner.yml` also answers hosted whenever the repo is public. Do not set
+`CI_RUNNER=self-hosted` on the public repository.
 
-**Override** (repository variable `CI_RUNNER`): `auto` (or unset) = the heartbeat; `github` = always hosted;
-`self-hosted` = always the Mac, no picker job and so no hosted minute (jobs wait if it is off). Set it with
-`gh variable set CI_RUNNER --body github|self-hosted|auto`. A new run reads it; a running one does not change.
+**Mac fallback (private only).** The old setup is kept working for a private mirror: the heavy jobs can run on the owner's
+Mac self-hosted runner (`trappist-mac`, minutes free) when it is online and the repository is private, and on
+`ubuntu-24.04` otherwise. GitHub has no native fallback for a self-hosted label (a job whose runner is off waits and is
+cancelled after 24 hours), so `runner.yml` (a called workflow, about 5 s on `ubuntu-24.04`, one runner minute) picks
+before the job runs by reading `RUNNER_HEARTBEAT`, which the Mac writes every minute
+(`~/actions-runner-trappist/heartbeat.sh`, launchd agent `com.fabkho.trappist-runner-heartbeat`, only while the runner
+process and Docker are up). Older than 3 minutes means GitHub-hosted; no admin token is stored in the repository, and a
+broken heartbeat falls to the hosted side. **Override** (repository variable `CI_RUNNER`): `github` = always hosted (the
+current setting); `auto` (or unset) = the heartbeat; `self-hosted` = always the Mac, only when the repo is private (no
+picker job, so no hosted minute; jobs wait if it is off). A new run reads it; a running one does not change.
 
 **The stack of a job.** The Mac also runs the owner's dev stack (`trappist`, ports 54321 …) and other worktrees'.
 `.github/scripts/ci-stack.sh prepare` copies `supabase/` to `$RUNNER_TEMP`, with project id `trappist-ci` and ports

@@ -7,6 +7,13 @@ Built: G0–G12 are merged (status table under [Work packages](#work-packages));
 builds on is finished and removed from main (#310); its rules (the dependency cap, „Built on top of the chat“) are quoted from
 `git show 390cb8a^:docs/ui-layer-plan.md`.
 
+**Later changes (see [chat-list-and-communities.md](chat-list-and-communities.md)):** **D3 relaxed** — the add gate
+is now any complete, visible, non-banned, non-hidden member (`group_may_add`; `addable_members()` feeds the pickers,
+`add_group_members` adds them), not only her connections. **D13 still holds** for a hand-made private group at creation:
+her and at least two others; a community may start empty. **Communities** (public groups up to 200, notifications off
+by default, discovery, preview, creation) and the chat-list changes (pin/hide/search, open-group add) live in
+`chat-list-and-communities.md`; **issue #342** (Buch des Monats) remains parked and unrelated to this plan.
+
 **Words used here.** A **group** (Gruppe) is a group chat of up to 30 members. A **buddy read** (Buddy-Read) is one book read together *inside*
 a group: the book and a list of chapters, each chapter with its own comment thread; a group can hold several (the owner's model, 2026-10-22).
 A **call** (Aufruf) is the Feed's book post „Wer liest mit?“; a group that comes from a call is a **call's group**.
