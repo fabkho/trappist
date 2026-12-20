@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
 import { groups as groupsCopy } from '~/copy/groups'
+import { communities as communityCopy } from '~/copy/communities'
 import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
@@ -137,9 +138,16 @@ onBeforeUnmount(() => store.close())
 /** The page's name: the other member's (1:1), the group's, or a chapter's. */
 const pageTitle = computed(() => {
   if (chapterMode.value) return chapter.value && read.value ? buddyCopy.thread.pageTitle(chapterLabel.value, read.value.book.title) : buddyCopy.name
-  return store.group ? groupsCopy.head.title(store.group.name) : chat.title(store.info?.name ?? null)
+  return store.group
+    ? groupsCopy.head.title(store.group.name, store.group.visibility ?? 'private')
+    : chat.title(store.info?.name ?? null)
 })
 useHead(() => ({ title: pageTitle.value }))
+
+/** A public group is a community: „Community-Info“, its own left notice, no buddy-read read. */
+const isCommunity = computed(() => store.group?.visibility === 'public')
+const groupInfoLabel = computed(() => (isCommunity.value ? communityCopy.head.info : groupsCopy.head.info))
+const groupLeftNotice = computed(() => (isCommunity.value ? communityCopy.head.left : groupsCopy.head.left))
 
 /** What she has typed and not sent, per thread: the chat's and each chapter's apart. */
 const draftKey = computed(() => (chapterMode.value ? `${id.value}#${chapter.value?.id ?? ''}` : id.value))
@@ -459,7 +467,7 @@ function leftGroup() {
 
 // The pill needs the group's reads; the thread itself needs nothing but its chapter.
 watch(
-  () => (store.group && !chapterMode.value ? id.value : null),
+  () => (store.group && store.group.visibility !== 'public' && !chapterMode.value ? id.value : null),
   (conversation) => {
     if (conversation) void buddy.loadList(conversation)
   },
@@ -487,7 +495,7 @@ function openChapterOf(book: ItemBook) {
 }
 const cardChapters = computed(() => store.items.some((item) => item.book?.chapterId && !buddy.chapterOf(item.book.chapterId)))
 watch(
-  () => (store.group && !chapterMode.value && cardChapters.value ? id.value : null),
+  () => (store.group && store.group.visibility !== 'public' && !chapterMode.value && cardChapters.value ? id.value : null),
   (conversation) => {
     if (conversation) void buddy.loadReadsOf(conversation)
   },
@@ -536,7 +544,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
       :conversation-key="store.key ?? id"
       :offline="store.offline"
       :error="mediaError"
-      :notice="store.direct?.departed ? chat.departed.readOnly : store.group?.left ? groupsCopy.head.left : archived ? buddyCopy.thread.archived : null"
+      :notice="store.direct?.departed ? chat.departed.readOnly : store.group?.left ? groupLeftNotice : archived ? buddyCopy.thread.archived : null"
       :head-shown="headShown"
     >
       <template #loading-head>
@@ -551,7 +559,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
       </template>
 
       <!-- The pill: the group's active buddy reads, counts and names only (G12). -->
-      <template v-if="store.group && !chapterMode && buddy.activeOf(id).length" #banner>
+      <template v-if="store.group && store.group.visibility !== 'public' && !chapterMode && buddy.activeOf(id).length" #banner>
         <BuddyReadPill :reads="buddy.activeOf(id)" @open="openRead" />
       </template>
 
@@ -630,6 +638,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
       <template #message="{ item, signed, endsRun, reacting, placement, highlight, openReactions, closeReactions }">
         <!-- A system line: centred, quiet, no bubble. -->
         <ChatSystemLine
+          :visibility="store.group.visibility"
           v-if="item.kind === 'system' && store.group"
           :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
           :body="item.body"
@@ -738,7 +747,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
             key="group"
             type="button"
             class="title pointer-events-auto"
-            :aria-label="groupsCopy.head.info"
+            :aria-label="groupInfoLabel"
             :data-testid="headShown ? undefined : 'chat.profile'"
             @click="infoOpen = true"
           >
@@ -771,7 +780,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
           v-else-if="store.group && !chapterMode"
           class="pointer-events-auto"
           icon="people"
-          :label="groupsCopy.head.info"
+          :label="groupInfoLabel"
           aria-haspopup="dialog"
           data-testid="group.infoButton"
           @click="infoOpen = true"

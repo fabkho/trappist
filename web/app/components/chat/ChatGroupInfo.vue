@@ -2,12 +2,14 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { buddyRead as buddyCopy } from '~/copy/buddyRead'
 import { groups as copy } from '~/copy/groups'
+import { communities as communityCopy } from '~/copy/communities'
 import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid, type Pickable } from '~/data/groupManage'
 import { createGroups, type GroupMember } from '~/data/groups'
 import type { ChapterPlan } from '#layers/chat/app/types/adapter'
 import type { BookDraftBook } from '~/data/bookMoment'
 import { useBuddyReadStore } from '~/stores/buddyRead'
 import { useChatStore } from '~/stores/chat'
+import { useCommunitiesStore } from '~/stores/communities'
 
 // The group's info sheet (docs/plans/groups.md, § UI, g3), read-only in this package: the picture and name, the call's
 // book for a group that came from one, one row per member (face, name, „Admin“, „Du“; a tap opens her member sheet where
@@ -29,14 +31,52 @@ const info = computed(() => store.groupOf(props.conversationId))
 const loadFailed = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
+/** A public group is a community: its own words, description, notify switch and no buddy reads (docs/plans/chat-list-and-communities.md, C2). */
+const isCommunity = computed(() => info.value?.visibility === 'public')
+const infoTitle = computed(() => (isCommunity.value ? communityCopy.info.title : copy.info.title))
+const meta = computed(() =>
+  info.value ? copy.head.meta(info.value.memberCount, info.value.book !== null, info.value.visibility ?? 'private') : '',
+)
+const leaveLabel = computed(() => (isCommunity.value ? communityCopy.info.leave : copy.info.leave))
+const leaveAsk = computed(() => (isCommunity.value ? communityCopy.info.leaveAsk : copy.info.leaveAsk))
+const footnote = computed(() => (isCommunity.value ? communityCopy.info.footnote : copy.info.footnote))
+const addFull = computed(() => (isCommunity.value ? communityCopy.info.addSheet.full : copy.info.addSheet.full))
+const addNone = computed(() => (isCommunity.value ? communityCopy.info.addSheet.none : copy.info.addSheet.none))
+
+/** Her own notifications opt-in (a community only): optimistic, put back with the refusal sentence when the database says no. */
+const notify = ref(true)
+const notifyBusy = ref(false)
+watch(
+  () => [open.value, info.value?.notify, info.value?.conversationId] as const,
+  ([isOpen, value]) => {
+    if (isOpen) notify.value = value ?? true
+  },
+  { immediate: true },
+)
+async function toggleNotify() {
+  if (notifyBusy.value || !isCommunity.value) return
+  const before = notify.value
+  const next = !before
+  notifyBusy.value = true
+  actionError.value = null
+  notify.value = next
+  const error = await useCommunitiesStore().setNotify(props.conversationId, next)
+  notifyBusy.value = false
+  if (error) {
+    notify.value = before
+    actionError.value = error
+  }
+}
+
 watch(
   open,
   async (isOpen) => {
     if (!isOpen) return
     loadFailed.value = null
     actionError.value = null
-    void buddy.loadList(props.conversationId)
     const error = await store.loadGroup(props.conversationId)
+    // A community has no buddy reads: skip the list read (the database refuses them anyway).
+    if (info.value?.visibility !== 'public') void buddy.loadList(props.conversationId)
     // What was cached stays on screen; only an empty sheet has to say it failed.
     if (error && !info.value) loadFailed.value = error
   },
@@ -208,7 +248,7 @@ const addable = ref<Pickable[]>([])
 const addLoading = ref(false)
 const addLoadError = ref<string | null>(null)
 let addSeq = 0
-const room = computed(() => (info.value ? roomLeft(info.value.memberCount) : 0))
+const room = computed(() => (info.value ? roomLeft(info.value.memberCount, info.value.visibility) : 0))
 const addOptions = computed(() => pickableMembers(addable.value, new Set((info.value?.members ?? []).map((m) => m.id))))
 
 /** Reads everyone she may add; the sheet shows loading/error/retry around it. */
@@ -258,7 +298,7 @@ function openMember(id: string) {
 </script>
 
 <template>
-  <UiSheet v-model:open="open" :title="copy.info.title" testid="group.info" :cancel="false" :action="copy.info.close" @action="open = false">
+  <UiSheet v-model:open="open" :title="infoTitle" testid="group.info" :cancel="false" :action="copy.info.close" @action="open = false">
     <div v-if="info" class="flex flex-col gap-lg pb-lg" data-testid="group.infoBody">
       <div class="flex flex-col items-center gap-sm text-center">
         <!-- An admin taps the picture to change it (the same flow as the „Gruppenbild“ row); a member's is not a button. -->
@@ -289,7 +329,19 @@ function openMember(id: string) {
           />
         </template>
         <h2 class="book-title text-title" data-testid="group.title">{{ info.name }}</h2>
-        <p class="figures text-meta text-ink-faint" data-testid="group.meta">{{ copy.head.meta(info.memberCount, info.book !== null) }}</p>
+        <p v-if="isCommunity && info.description" class="text-caption text-ink-muted" data-testid="group.description">{{ info.description }}</p>
+        <p class="figures flex items-center gap-xxs text-meta text-ink-faint" data-testid="group.meta">
+          <span
+            v-if="isCommunity"
+            class="inline-flex items-center"
+            role="img"
+            :aria-label="communityCopy.marks.public"
+            data-testid="group.publicMark"
+          >
+            <UiIcon name="globe" :size="13" aria-hidden="true" />
+          </span>
+          {{ meta }}
+        </p>
       </div>
 
       <UiRowGroup v-if="info.book">
@@ -297,7 +349,7 @@ function openMember(id: string) {
       </UiRowGroup>
 
       <!-- Buddy reads (G12): the group's reads, and for admins „Neuer Buddy-Read“ (D21). -->
-      <section v-if="reads.length || info.canManage" data-testid="group.buddy">
+      <section v-if="!isCommunity && (reads.length || info.canManage)" data-testid="group.buddy">
         <h3 class="eyebrow pb-xs">{{ buddyCopy.info.heading }}</h3>
         <UiRowGroup>
           <UiRow
@@ -317,13 +369,13 @@ function openMember(id: string) {
         </UiRowGroup>
         <p v-if="info.canManage && buddyFull" class="pt-xs text-caption text-ink-faint" data-testid="group.buddyFull">{{ buddyCopy.info.full }}</p>
       </section>
-      <section v-if="finishedReads.length" data-testid="group.buddyFinished">
+      <section v-if="!isCommunity && finishedReads.length" data-testid="group.buddyFinished">
         <h3 class="eyebrow pb-xs">{{ buddyCopy.info.finished }}</h3>
         <UiRowGroup>
           <UiRow v-for="read in finishedReads" :key="read.id" as="button" chevron :label="read.book.title" data-testid="group.buddyRow" :data-read-id="read.id" @click="openRead(read.id)" />
         </UiRowGroup>
       </section>
-      <section v-if="archivedReads.length" data-testid="group.buddyArchived">
+      <section v-if="!isCommunity && archivedReads.length" data-testid="group.buddyArchived">
         <h3 class="eyebrow pb-xs">{{ buddyCopy.info.earlier }}</h3>
         <UiRowGroup>
           <UiRow v-for="read in archivedReads" :key="read.id" as="button" chevron :label="read.book.title" data-testid="group.buddyRow" :data-read-id="read.id" @click="openRead(read.id)" />
@@ -385,15 +437,34 @@ function openMember(id: string) {
           </template>
           <UiRow v-if="info.canManage && room > 0" as="button" icon="plus" :label="copy.info.add" data-testid="group.add" @click="askAdd" />
         </UiRowGroup>
-        <p v-if="info.canManage && room === 0" class="pt-xs text-caption text-ink-faint" data-testid="group.full">{{ copy.info.addSheet.full }}</p>
+        <p v-if="info.canManage && room === 0" class="pt-xs text-caption text-ink-faint" data-testid="group.full">{{ addFull }}</p>
       </section>
 
-      <ChatGroupMute :conversation-id="conversationId" :muted-until="info.mutedUntil" />
+      <section v-if="isCommunity" class="flex flex-col gap-sm" data-testid="group.communitySettings">
+        <h3 class="eyebrow pb-xs">{{ communityCopy.info.settings }}</h3>
+        <UiRowGroup>
+          <UiRow
+            as="button"
+            role="switch"
+            :aria-checked="notify"
+            :disabled="notifyBusy"
+            icon="bell"
+            :label="communityCopy.info.notifications"
+            data-testid="group.notify"
+            @click="toggleNotify"
+          >
+            <UiSwitch :on="notify" />
+          </UiRow>
+        </UiRowGroup>
+        <p class="text-caption text-ink-faint" data-testid="group.notifyNote">{{ communityCopy.info.notificationsNote }}</p>
+      </section>
 
-      <p v-if="!info.canManage" class="text-caption text-ink-faint" data-testid="group.footnote">{{ copy.info.footnote }}</p>
+      <ChatGroupMute :conversation-id="conversationId" :muted-until="info.mutedUntil" :community="isCommunity" />
+
+      <p v-if="!info.canManage" class="text-caption text-ink-faint" data-testid="group.footnote">{{ footnote }}</p>
 
       <UiRowGroup>
-        <UiRow as="button" tone="danger" icon="signOut" :label="copy.info.leave" data-testid="group.leave" @click="ask" />
+        <UiRow as="button" tone="danger" icon="signOut" :label="leaveLabel" data-testid="group.leave" @click="ask" />
       </UiRowGroup>
     </div>
     <p v-else-if="loadFailed" class="text-subhead text-ink-muted" data-testid="group.infoError">{{ loadFailed }}</p>
@@ -402,13 +473,13 @@ function openMember(id: string) {
     </div>
   </UiSheet>
 
-  <BuddyChaptersSheet v-if="info?.canManage" v-model:open="newOpen" mode="new" :busy="newBusy" :error="newError" @submit="startRead" />
+  <BuddyChaptersSheet v-if="info?.canManage && !isCommunity" v-model:open="newOpen" mode="new" :busy="newBusy" :error="newError" @submit="startRead" />
 
   <UiConfirm
     v-model:open="confirming"
-    :title="copy.info.leaveAsk.title"
-    :text="copy.info.leaveAsk.text"
-    :action="copy.info.leaveAsk.confirm"
+    :title="leaveAsk.title"
+    :text="leaveAsk.text"
+    :action="leaveAsk.confirm"
     :busy="leaving"
     :error="leaveError"
     testid="group.leaveConfirm"
@@ -483,7 +554,7 @@ function openMember(id: string) {
         <ErrorBanner>{{ addLoadError }}</ErrorBanner>
         <UiButton tone="secondary" size="md" data-testid="group.addRetry" @click="loadAdd()">{{ copy.info.addSheet.retry }}</UiButton>
       </div>
-      <p v-else-if="!addOptions.length" class="text-subhead text-ink-muted" data-testid="group.addNone">{{ copy.info.addSheet.none }}</p>
+      <p v-else-if="!addOptions.length" class="text-subhead text-ink-muted" data-testid="group.addNone">{{ addNone }}</p>
       <GroupMemberPicker v-else v-model="addPicked" :options="addOptions" :min="1" :max="room" testid="group.addPicker" />
       <ErrorBanner v-if="addError" data-testid="group.addError">{{ addError }}</ErrorBanner>
     </div>

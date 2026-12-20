@@ -25,9 +25,11 @@ export const groups = {
   /** The chat's head and top bar. */
   head: {
     /** The page's title in the browser and for a screen reader. */
-    title: (name: string | null) => (name ? `Gruppenchat ${name}` : 'Gruppenchat'),
+    title: (name: string | null, visibility: 'private' | 'public' = 'private') =>
+      visibility === 'public' ? `Community ${name ?? ''}`.trim() : name ? `Gruppenchat ${name}` : 'Gruppenchat',
     /** The mono line: „Gruppe · 4 Mitglieder“ / „Buddy-Read · 6 Mitglieder“. */
-    meta: (members: number, buddy: boolean) => `${buddy ? 'Buddy-Read' : 'Gruppe'} · ${members === 1 ? '1 Mitglied' : `${members} Mitglieder`}`,
+    meta: (members: number, buddy: boolean, visibility: 'private' | 'public' = 'private') =>
+      `${visibility === 'public' ? 'Community' : buddy ? 'Buddy-Read' : 'Gruppe'} · ${members === 1 ? '1 Mitglied' : `${members} Mitglieder`}`,
     info: 'Gruppeninfo',
     /** The member who left while the chat is open: the composer's place. */
     left: 'Du bist nicht mehr in dieser Gruppe.',
@@ -119,14 +121,16 @@ const isMe = (person: Person, me: string | null) => person.id !== null && person
 
 /**
  * The sentence for a group's system line (`kind = 'system'`, `body` the key; § System lines), worded from the people the
- * database names. `me` is the signed-in member; `book` the title of a call's group, for the opening line. An unknown key
- * is the empty string (a newer line than this app knows: nothing is shown rather than a key).
+ * database names. `me` is the signed-in member; `book` the title of a call's group, for the opening line; `visibility`
+ * says „Community“ instead of „Gruppe“ for a public group. An unknown key is the empty string (a newer line than this app
+ * knows: nothing is shown rather than a key).
  */
 export function systemLine(
   key: string,
   people: { actor?: Person; subject?: Person },
   me: string | null,
   book: string | null = null,
+  visibility: 'private' | 'public' = 'private',
 ): string {
   const actor = people.actor ?? { id: null, name: null }
   const subject = people.subject ?? { id: null, name: null }
@@ -134,23 +138,26 @@ export function systemLine(
   const S = who(subject, me, 'subject')
   const Sobj = who(subject, me, 'object')
   const hat = isMe(actor, me) ? 'hast' : 'hat'
+  const publicGroup = visibility === 'public'
   switch (key) {
     case 'group_created':
-      return `${A} ${hat} die Gruppe erstellt.`
+      return `${A} ${hat} die ${publicGroup ? 'Community' : 'Gruppe'} erstellt.`
     case 'call_group_created':
       return `${A} ${hat} einen Gruppenchat für euer nächstes Buch eröffnet${book ? `: ${book}` : ''}.`
     case 'group_added':
-      return `${A} ${hat} ${Sobj} hinzugefügt.`
+      return `${A} ${hat} ${Sobj}${publicGroup ? ' zur Community' : ''} hinzugefügt.`
     case 'group_joined':
-      return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} dazugekommen.`
+      return publicGroup
+        ? `${S} ${isMe(subject, me) ? 'bist' : 'ist'} beigetreten.`
+        : `${S} ${isMe(subject, me) ? 'bist' : 'ist'} dazugekommen.`
     case 'group_left':
-      return `${A} ${hat} die Gruppe verlassen.`
+      return `${A} ${hat} die ${publicGroup ? 'Community' : 'Gruppe'} verlassen.`
     case 'group_removed':
-      return `${A} ${hat} ${Sobj} entfernt.`
+      return publicGroup ? `${A} ${hat} ${Sobj} aus der Community entfernt.` : `${A} ${hat} ${Sobj} entfernt.`
     case 'group_renamed':
-      return `${A} ${hat} die Gruppe umbenannt.`
+      return `${A} ${hat} die ${publicGroup ? 'Community' : 'Gruppe'} umbenannt.`
     case 'group_photo':
-      return `${A} ${hat} das Gruppenbild geändert.`
+      return publicGroup ? `${A} ${hat} das Bild der Community geändert.` : `${A} ${hat} das Gruppenbild geändert.`
     case 'group_admin':
       return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} jetzt Admin.`
     case 'group_admin_removed':

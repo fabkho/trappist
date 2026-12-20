@@ -119,8 +119,8 @@ describe('the discovery store', () => {
     const { discovery } = launchAs(dora)
     await discovery.load()
     expect(discovery.find(id)).toMatchObject({ joined: false, memberCount: 1 })
-    expect(await discovery.join(id)).toBe('Du bist nicht mehr in dieser Gruppe. Ein Admin muss dich erneut hinzufügen.')
-    expect(discovery.actionError).toBe('Du bist nicht mehr in dieser Gruppe. Ein Admin muss dich erneut hinzufügen.')
+    expect(await discovery.join(id)).toBe('Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.')
+    expect(discovery.actionError).toBe('Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.')
     expect(discovery.find(id)).toMatchObject({ joined: false, memberCount: 1 })
   })
 
@@ -309,7 +309,7 @@ describe('the create-community sheet', () => {
     limited.description = 'Beschreibung.'
     expect(limited.canCreate).toBe(true)
     expect(await limited.create()).toBeNull()
-    expect(limited.error).toBe('Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.')
+    expect(limited.error).toBe('Du hast heute schon drei Communities erstellt. Versuch es morgen wieder.')
     expect(limited.open).toBe(true)
     expect(limited.busy).toBe(false)
   })

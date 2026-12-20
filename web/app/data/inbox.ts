@@ -165,12 +165,14 @@ export const HIDDEN_BY_ORGA = 'Von der Orga ausgeblendet.'
  * hinzugefügt.“, `me` says who is „du“), somebody else's line gets „Mira: “ in front (a member who has gone:
  * „Gelöschtes Mitglied: “), hers is the line alone (the screen puts „Du: “ before it, as in a 1:1).
  */
-export function groupPreview(last: GroupLastMessage, me: string | null): string {
+export function groupPreview(last: GroupLastMessage, me: string | null, visibility: 'private' | 'public' = 'private'): string {
   if (last.kind === 'system') {
     const line = systemLine(
       last.body ?? '',
       { actor: { id: last.actorId, name: last.actorName }, subject: { id: last.subjectId, name: last.subjectName } },
       me,
+      null,
+      visibility,
     )
     return line
   }
@@ -312,7 +314,7 @@ export function createInbox(client: SupabaseClient) {
       bookCover: g.bookCover,
       faces: g.faces,
       memberCount: g.memberCount,
-      lastMessage: g.last ? { kind: g.last.kind, preview: groupPreview(g.last, me), at: g.last.at, mine: g.last.mine } : null,
+      lastMessage: g.last ? { kind: g.last.kind, preview: groupPreview(g.last, me, c.visibility === 'public' ? 'public' : 'private'), at: g.last.at, mine: g.last.mine } : null,
       last: g.last,
       unread: g.unread,
       muted: g.muted,

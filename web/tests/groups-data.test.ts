@@ -179,6 +179,13 @@ describe('the preview of a group\'s last line', () => {
     expect(groupPreview(line('group_left', { actorId: LENA, actorName: 'Lena' }), ME)).toBe('Lena hat die Gruppe verlassen.')
     expect(groupPreview(line('group_admin', { subjectId: LENA, subjectName: 'Lena' }), ME)).toBe('Lena ist jetzt Admin.')
   })
+
+  it('words a public group\'s system line with „Community“ in the inbox preview', () => {
+    const line = (body: string) => last({ kind: 'system', body, mine: false, senderId: null, senderName: null, actorId: MIRA, actorName: 'Mira' })
+    expect(groupPreview(line('group_created'), ME, 'public')).toBe('Mira hat die Community erstellt.')
+    expect(groupPreview(line('group_created'), ME)).toBe('Mira hat die Gruppe erstellt.')
+    expect(groupPreview(last({ kind: 'system', body: 'group_joined', mine: false, senderId: null, senderName: null, subjectId: LENA, subjectName: 'Lena' }), ME, 'public')).toBe('Lena ist beigetreten.')
+  })
 })
 
 describe('the words of a group\'s system lines', () => {
@@ -228,6 +235,20 @@ describe('the words of a group\'s system lines', () => {
     expect(firstName('Mira Schmidt')).toBe('Mira')
     expect(firstName('  Lena  ')).toBe('Lena')
     expect(firstName('Ida')).toBe('Ida')
+  })
+
+  it('says „Community“ instead of „Gruppe“ for a public group', () => {
+    expect(systemLine('group_created', { actor: ida }, ME, null, 'public')).toBe('Du hast die Community erstellt.')
+    expect(systemLine('group_added', { actor: mira, subject: lena }, ME, null, 'public')).toBe('Mira hat Lena zur Community hinzugefügt.')
+    expect(systemLine('group_joined', { subject: lena }, ME, null, 'public')).toBe('Lena ist beigetreten.')
+    expect(systemLine('group_joined', { subject: ida }, ME, null, 'public')).toBe('Du bist beigetreten.')
+    expect(systemLine('group_left', { actor: ida }, ME, null, 'public')).toBe('Du hast die Community verlassen.')
+    expect(systemLine('group_removed', { actor: mira, subject: lena }, ME, null, 'public')).toBe('Mira hat Lena aus der Community entfernt.')
+    expect(systemLine('group_renamed', { actor: mira }, ME, null, 'public')).toBe('Mira hat die Community umbenannt.')
+    expect(systemLine('group_photo', { actor: mira }, ME, null, 'public')).toBe('Mira hat das Bild der Community geändert.')
+    expect(systemLine('group_admin', { subject: ida }, ME, null, 'public')).toBe('Du bist jetzt Admin.')
+    // A private group keeps its words.
+    expect(systemLine('group_created', { actor: ida }, ME)).toBe('Du hast die Gruppe erstellt.')
   })
 })
 
@@ -282,6 +303,8 @@ describe('what comes in live and what refuses', () => {
     expect(translateChatError('group_members_too_few')).toBe('Wähle mindestens zwei aus.')
     expect(translateChatError('group_not_admin')).toBe('Das dürfen nur Admins.')
     expect(translateChatError('group_unavailable')).toBe('Diese Gruppe gibt es nicht mehr.')
+    expect(translateChatError('group_too_many')).toBe('Eine Gruppe hat höchstens 30 Mitglieder.')
+    expect(translateChatError('group_rate_limited')).toBe('Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.')
     // A 1:1 refusal still reads as it did.
     expect(translateChatError('message_conversation_unavailable')).toBe('Dieses Gespräch ist gerade nicht verfügbar.')
   })

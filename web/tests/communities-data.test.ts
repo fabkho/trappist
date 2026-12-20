@@ -171,14 +171,15 @@ describe('the refusals as German sentences', () => {
 
   it('reads every refusal of join_community', async () => {
     const join = async (message: string) => (await createCommunities(failedWith('join_community', message)).joinCommunity(CONV)).error
-    expect(await join('group_removed')).toBe('Du bist nicht mehr in dieser Gruppe. Ein Admin muss dich erneut hinzufügen.')
-    expect(await join('group_too_many')).toBe('Eine Gruppe hat höchstens 30 Mitglieder.')
-    expect(await join('group_rate_limited')).toBe('Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.')
+    expect(await join('group_removed')).toBe('Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.')
+    expect(await join('group_too_many')).toBe('Eine Community hat höchstens 200 Mitglieder.')
+    expect(await join('group_full')).toBe('Diese Community ist voll.')
+    expect(await join('group_rate_limited')).toBe('Du bist heute schon zu vielen Communities beigetreten. Versuch es morgen wieder.')
     expect(await join('group_unavailable')).toBe('Diese Gruppe gibt es nicht mehr.')
     expect(await join('group_member_hidden')).toBe('Dieses Mitglied kannst du gerade nicht hinzufügen.')
     expect(await join('not_signed_in')).toBe('Bitte melde dich noch einmal an.')
     expect(await join('group_not_allowed')).toBe('Vervollständige zuerst dein Profil, dann kannst du Gruppen nutzen.')
-    for (const key of ['group_removed', 'group_too_many', 'group_rate_limited', 'group_unavailable', 'group_member_hidden', 'not_signed_in', 'group_not_allowed']) {
+    for (const key of ['group_removed', 'group_too_many', 'group_full', 'group_rate_limited', 'group_unavailable', 'group_member_hidden', 'not_signed_in', 'group_not_allowed']) {
       expect(await join(key)).toMatch(/[a-zäöü]/i)
     }
   })
@@ -186,12 +187,13 @@ describe('the refusals as German sentences', () => {
   it('reads every refusal of create_community', async () => {
     const create = async (message: string) =>
       (await createCommunities(failedWith('create_community', message)).createCommunity({ title: 'T', description: 'D', members: [], clientId: 'c' })).error
-    expect(await create('group_title_invalid')).toBe('Gib der Gruppe einen Namen mit höchstens 60 Zeichen.')
+    expect(await create('group_title_invalid')).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
     expect(await create('group_description_invalid')).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an.')
     expect(await create('group_client_id_conflict')).toBe('Das hat nicht geklappt. Bitte versuch es noch einmal.')
     expect(await create('group_client_id_required')).toBe('Das hat nicht geklappt. Bitte versuch es noch einmal.')
-    expect(await create('group_rate_limited')).toBe('Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.')
-    expect(await create('group_too_many')).toBe('Eine Gruppe hat höchstens 30 Mitglieder.')
+    expect(await create('group_rate_limited')).toBe('Du hast heute schon drei Communities erstellt. Versuch es morgen wieder.')
+    expect(await create('group_too_many')).toBe('Eine Community hat höchstens 200 Mitglieder.')
+    expect(await create('group_full')).toBe('Diese Community ist voll.')
     expect(await create('group_not_connected')).toBe('Dieses Mitglied kannst du gerade nicht hinzufügen.')
     expect(await create('group_member_hidden')).toBe('Dieses Mitglied kannst du gerade nicht hinzufügen.')
     expect(await create('not_signed_in')).toBe('Bitte melde dich noch einmal an.')

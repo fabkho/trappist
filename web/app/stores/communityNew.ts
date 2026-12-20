@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { groups as copy } from '~/copy/groups'
+import { communities as copy } from '~/copy/communities'
 import { newClientId } from '~/data/chat'
 import { createCommunities, descriptionValid } from '~/data/communities'
 import { groupCap, pickableMembers, titleValid, type Pickable } from '~/data/groupManage'
@@ -57,7 +57,7 @@ export const useCommunityNewStore = defineStore('communityNew', () => {
     if (!client) {
       if (seq !== optionsSeq) return
       options.value = []
-      optionsError.value = copy.new.who.loadFailed
+      optionsError.value = copy.new.members.loadFailed
       optionsLoading.value = false
       return
     }

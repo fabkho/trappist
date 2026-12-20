@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { translateChatError } from './chat'
+import { communities as copy } from '../copy/communities'
 import { signGroupPhotos } from './groups'
 import { failed, loaded, type Loaded } from './result'
 
@@ -15,6 +16,22 @@ export const COMMUNITY_DESCRIPTION_MAX = 200
 
 /** The title of a community: 1–60 characters, as a group's (`create_community`). */
 export const COMMUNITY_TITLE_MAX = 60
+
+/**
+ * The refusal sentences of community calls: the shared group sentences (`translateChatError`) with the community's own
+ * words where a group's sentence would name a private group's 30-member cap or the group rate (C1's note; C2). `kind`
+ * separates the create rate (3 communities a day) from the join rate; `'other'` keeps the shared sentence.
+ */
+export function translateCommunityError(message: string, kind: 'create' | 'join' | 'other' = 'other'): string {
+  if (message.includes('group_too_many')) return copy.errors.tooMany
+  if (message.includes('group_full')) return copy.errors.full
+  if (message.includes('group_removed')) return copy.errors.removed
+  if (message.includes('group_title_invalid')) return copy.errors.titleInvalid
+  if (message.includes('group_rate_limited') && kind !== 'other') {
+    return kind === 'create' ? copy.errors.rateCreate : copy.errors.rateJoin
+  }
+  return translateChatError(message)
+}
 
 // -------------------------------------------------------------------- types
 
@@ -94,14 +111,14 @@ export function createCommunities(client: SupabaseClient) {
      */
     async communities(): Promise<Loaded<CommunityRow[]>> {
       const { data, error } = await client.rpc('communities')
-      if (error) return failed(translateChatError(error.message))
+      if (error) return failed(translateCommunityError(error.message))
       return loaded(await withPhotos((data ?? []) as CommunityRowData[]))
     },
 
     /** The public preview of one community (`community_public`): null when it is not a public community she may see. */
     async communityPublic(conversationId: string): Promise<Loaded<CommunityRow | null>> {
       const { data, error } = await client.rpc('community_public', { p_conversation: conversationId })
-      if (error) return failed(translateChatError(error.message))
+      if (error) return failed(translateCommunityError(error.message))
       const rows = (data ?? []) as CommunityRowData[]
       if (!rows.length) return loaded(null)
       const [row] = await withPhotos(rows)
@@ -114,14 +131,14 @@ export function createCommunities(client: SupabaseClient) {
      */
     async joinCommunity(conversationId: string): Promise<Loaded<null>> {
       const { error } = await client.rpc('join_community', { p_conversation: conversationId })
-      if (error) return failed(translateChatError(error.message))
+      if (error) return failed(translateCommunityError(error.message, 'join'))
       return loaded(null)
     },
 
     /** „Benachrichtigungen“ (`set_group_notify`): her own opt-in for a community's messages (any active member). */
     async setGroupNotify(conversationId: string, notify: boolean): Promise<Loaded<null>> {
       const { error } = await client.rpc('set_group_notify', { p_conversation: conversationId, p_notify: notify })
-      if (error) return failed(translateChatError(error.message))
+      if (error) return failed(translateCommunityError(error.message))
       return loaded(null)
     },
 
@@ -136,8 +153,8 @@ export function createCommunities(client: SupabaseClient) {
         p_members: input.members,
         p_client_id: input.clientId,
       })
-      if (error) return failed(translateChatError(error.message))
-      if (typeof data !== 'string') return failed(translateChatError('group_unavailable'))
+      if (error) return failed(translateCommunityError(error.message, 'create'))
+      if (typeof data !== 'string') return failed(translateCommunityError('group_unavailable'))
       return loaded({ conversationId: data })
     },
   }

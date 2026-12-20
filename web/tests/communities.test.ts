@@ -147,7 +147,7 @@ describe('joining, leaving and coming back', () => {
     expect(await rowFor(dora)).toMatchObject({ joined: false, memberCount: 1 })
     expect(await createCommunities(dora.client).joinCommunity(id)).toEqual({
       data: null,
-      error: 'Du bist nicht mehr in dieser Gruppe. Ein Admin muss dich erneut hinzufügen.',
+      error: 'Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.',
     })
 
     const group = await makeGroup(ida, [berit, clara], 'Keine Community')
@@ -222,9 +222,9 @@ describe('creating a community', () => {
       ...over,
     })
 
-  it('refuses a title outside 1–60 and a description outside 1–200, in the group\'s sentences', async () => {
-    expect((await create({ title: '   ' })).error).toBe('Gib der Gruppe einen Namen mit höchstens 60 Zeichen.')
-    expect((await create({ title: 'x'.repeat(61) })).error).toBe('Gib der Gruppe einen Namen mit höchstens 60 Zeichen.')
+  it('refuses a title outside 1–60 and a description outside 1–200, in the community\'s sentences', async () => {
+    expect((await create({ title: '   ' })).error).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
+    expect((await create({ title: 'x'.repeat(61) })).error).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
     expect((await create({ description: '   ' })).error).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an.')
     expect((await create({ description: 'x'.repeat(201) })).error).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an.')
   })

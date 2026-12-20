@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { groups as copy } from '~/copy/groups'
+import { communities as communityCopy } from '~/copy/communities'
 import type { GroupInfo } from '~/data/groups'
 
 // The head of a group chat (docs/plans/groups.md, § UI, g2): the conversation begins with the group's face (its picture,
@@ -19,7 +20,8 @@ const faces = computed(() =>
     .slice(0, 2)
     .map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl })),
 )
-const meta = computed(() => copy.head.meta(props.info.memberCount, props.info.book !== null))
+const isCommunity = computed(() => props.info.visibility === 'public')
+const meta = computed(() => copy.head.meta(props.info.memberCount, props.info.book !== null, props.info.visibility ?? 'private'))
 </script>
 
 <template>
@@ -29,7 +31,18 @@ const meta = computed(() => copy.head.meta(props.info.memberCount, props.info.bo
       <span class="truncate" data-testid="chat.name">{{ info.name }}</span>
     </span>
   </span>
-  <p class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">{{ meta }}</p>
+  <p class="figures relative mt-sm flex items-center gap-xxs text-meta text-ink-faint" data-testid="chat.stageMeta">
+    <span
+      v-if="isCommunity"
+      class="inline-flex items-center"
+      role="img"
+      :aria-label="communityCopy.marks.public"
+      data-testid="chat.publicMark"
+    >
+      <UiIcon name="globe" :size="13" aria-hidden="true" />
+    </span>
+    {{ meta }}
+  </p>
 </template>
 
 <style scoped>

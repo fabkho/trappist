@@ -80,6 +80,15 @@ describe('the group chat\'s head', () => {
     expect(withPhoto.find('[data-testid="group.facePhoto"]').exists()).toBe(true)
     expect(withPhoto.find('[data-avatar]').exists()).toBe(false)
   })
+
+  it('marks a community public and says „Community“ on the mono line, with no public mark on a private group', () => {
+    const community = head({ visibility: 'public', memberCount: 18 })
+    expect(community.get('[data-testid="chat.stageMeta"]').text()).toContain('Community · 18 Mitglieder')
+    expect(community.get('[data-testid="chat.publicMark"]').attributes('aria-label')).toBe('Öffentlich')
+    expect(community.find('[data-testid="chat.publicMark"] [data-icon="globe"]').exists()).toBe(true)
+    expect(head().find('[data-testid="chat.publicMark"]').exists()).toBe(false)
+    expect(head().get('[data-testid="chat.stageMeta"]').text()).toBe('Gruppe · 4 Mitglieder')
+  })
 })
 
 const line = (props: { body: string; actorId?: string | null; subjectId?: string | null; book?: string | null; members?: typeof members }) =>
@@ -123,6 +132,14 @@ describe('a system line', () => {
 
   it('draws nothing for a key it does not know', () => {
     expect(line({ body: 'group_from_the_future', actorId: 'mira' }).find('p').exists()).toBe(false)
+  })
+
+  it('says „Community“ in a public group\'s lines, and „Gruppe“ otherwise', () => {
+    const props = { body: 'group_created', actorId: 'mira' } as const
+    const community = mount(ChatSystemLine, { props: { ...props, actorId: 'mira', subjectId: null, members, me: ME, visibility: 'public' } })
+    expect(community.text()).toBe('Mira hat die Community erstellt.')
+    const priv = mount(ChatSystemLine, { props: { ...props, actorId: 'mira', subjectId: null, members, me: ME, visibility: 'private' } })
+    expect(priv.text()).toBe('Mira hat die Gruppe erstellt.')
   })
 
   it('is a quiet, centred line that is no bubble', () => {
