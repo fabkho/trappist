@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.2](https://github.com/fabkho/trappist/compare/v1.33.1...v1.33.2) (2026-12-20)
+
+
+### Fixes
+
+* **communities:** import community components explicitly ([#402](https://github.com/fabkho/trappist/issues/402)) ([fcf9390](https://github.com/fabkho/trappist/commit/fcf9390007bbe7dc0342f9eb6ef681a7c62e9bec))
+
 ## [1.33.1](https://github.com/fabkho/trappist/compare/v1.33.0...v1.33.1) (2026-12-20)
 
 
