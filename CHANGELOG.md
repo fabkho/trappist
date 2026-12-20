@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.33.0](https://github.com/fabkho/trappist/compare/v1.32.0...v1.33.0) (2026-12-20)
+
+
+### Features
+
+* **chat-list:** conversation state table, pin/hide RPCs and conversation.state event ([#387](https://github.com/fabkho/trappist/issues/387)) ([0a8bffc](https://github.com/fabkho/trappist/commit/0a8bffcfb01bccbf8bacdaf9c89d122b13473d67))
+* **chat-list:** data layer for pin/hide and inbox state fields ([#390](https://github.com/fabkho/trappist/issues/390)) ([ea512a3](https://github.com/fabkho/trappist/commit/ea512a3f40e74d49d3f2256b0ba8b63be331f3c3))
+* **chat-list:** inbox pinned/hidden state and shared hide predicate ([#389](https://github.com/fabkho/trappist/issues/389)) ([e4fe0fb](https://github.com/fabkho/trappist/commit/e4fe0fba9f9c1b6d621c2164f773d0b8b4af3002))
+* **chat-list:** pure helpers for search, pin order and selection ([#380](https://github.com/fabkho/trappist/issues/380)) ([287194a](https://github.com/fabkho/trappist/commit/287194a029fcb15f00b2be3ff3b3d513625bfc0b))
+* **chat:** leave without cached info and unhide a hidden 1:1 on open ([#392](https://github.com/fabkho/trappist/issues/392)) ([70baa2e](https://github.com/fabkho/trappist/commit/70baa2e605cd253174c81780f320cf14ac7ad4a0))
+* **communities:** data layer, discovery/notify stores and GroupInfo fields (C1) ([#397](https://github.com/fabkho/trappist/issues/397)) ([92aa9c3](https://github.com/fabkho/trappist/commit/92aa9c3d60d4906010f23a279bd44d53adb368c2))
+* **communities:** discovery, preview, member info, create sheet and public marks (C2) ([#398](https://github.com/fabkho/trappist/issues/398)) ([488147d](https://github.com/fabkho/trappist/commit/488147daea4db84877086bbac76b069cedc6f23f))
+* **communities:** discovery, preview, notify gate, no buddy reads in communities (D5) ([#394](https://github.com/fabkho/trappist/issues/394)) ([8df2349](https://github.com/fabkho/trappist/commit/8df23495ab35d34c18336bc45291d0e2d80dabfd))
+* **communities:** schema, caps, create/join/notify RPCs (D4) ([#391](https://github.com/fabkho/trappist/issues/391)) ([866e4cf](https://github.com/fabkho/trappist/commit/866e4cfaaf0a0341dbf79c35fc4c88e76f84f421))
+* **friends:** flat chat sections, search, pin marks and multi-select confirm (F6b) ([#395](https://github.com/fabkho/trappist/issues/395)) ([47d2233](https://github.com/fabkho/trappist/commit/47d2233736302761eeea69138092e9f41cf7a538))
+* **friends:** list selection composable with long-press hold (F6a) ([#385](https://github.com/fabkho/trappist/issues/385)) ([4a584a1](https://github.com/fabkho/trappist/commit/4a584a100c98f438d5144143dec0bb6ef5d6b8cf))
+* **groups:** open group adds to every visible member ([#381](https://github.com/fabkho/trappist/issues/381)) ([884d3e9](https://github.com/fabkho/trappist/commit/884d3e9901cfc88c17e4a3ef051e04afc5e698c2))
+* **groups:** picker offers every addable member ([#388](https://github.com/fabkho/trappist/issues/388)) ([6530bb1](https://github.com/fabkho/trappist/commit/6530bb1e82bc7675e4595510e6352a5b66c5639e))
+* **inbox:** store pin/hide/delete actions, live state and visible list ([#393](https://github.com/fabkho/trappist/issues/393)) ([49d46ac](https://github.com/fabkho/trappist/commit/49d46acc56b11445aec94641dfd04ce0503f78af))
+* **orga:** show community stats beside private group and buddy-read stats ([#396](https://github.com/fabkho/trappist/issues/396)) ([92e01cb](https://github.com/fabkho/trappist/commit/92e01cbe50df04285749cb6782e3ce93da246c99))
+
 ## [1.32.0](https://github.com/fabkho/trappist/compare/v1.31.1...v1.32.0) (2026-11-18)
 
 
