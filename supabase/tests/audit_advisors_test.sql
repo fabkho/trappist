@@ -40,6 +40,7 @@ with wanted(name, columns) as (
     ('chat_group_rate_log_actor_idx', 'actor_id, created_at'),
     ('chat_groups_client_once', 'created_by, client_id'),
     ('chat_groups_source_post_id_key', 'source_post_id'),
+    ('conversation_states_conversation_idx', 'conversation_id'),
     ('feed_poll_votes_voter_id_idx', 'voter_id'),
     ('messages_actor_idx', 'actor_id'),
     ('messages_buddy_read_idx', 'buddy_read_id'),
