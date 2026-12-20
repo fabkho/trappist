@@ -65,7 +65,10 @@ begin
     'can_manage', v_me.role = 'admin',
     'member_count', jsonb_array_length(v_members),
     'members', v_members,
-    'former_members', v_former);
+    'former_members', v_former,
+    'visibility', v_group.visibility,
+    'description', v_group.description,
+    'notify', v_me.notify);
 end;
 $function$
 ;

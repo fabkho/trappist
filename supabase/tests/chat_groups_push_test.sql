@@ -10,7 +10,7 @@
 -- switch in get_/set_notification_prefs. Counts are of named rows only.
 
 begin;
-select plan(66);
+select plan(78);
 
 create schema if not exists tests;
 
@@ -381,6 +381,75 @@ set local role service_role;
 select is((select (d ->> 'wanted')::boolean from public.push_delivery((select id from public.push_events where message_id = :'k2')) d), false,
   'a switch turned off since is seen by the function before it sends');
 reset role;
+
+-- ------------------------------------------------------------------ communities: notify gate (D5)
+
+select tests.member('Hela Test') as hela \gset
+select tests.member('Ines Test') as ines \gset
+select tests.member('Jona Test') as jona \gset
+
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.create_community('Push Community', 'Text', array[:'ines']::uuid[], gen_random_uuid()) as gc \gset
+reset role;
+select is(tests.events(:'ines', 'group_added', :'gc'), 1,
+  'an initial community member with notify off still gets group_added');
+
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.send_message(:'gc', 'Ohne Opt-in', gen_random_uuid());
+reset role;
+select is(tests.events(:'ines', 'group_message', :'gc'), 0,
+  'a community member with notify off gets no group_message push');
+
+select tests.act_as(:'ines');
+select lives_ok(format($$ select public.set_group_notify(%L, true) $$, :'gc'), 'she turns notifications on');
+reset role;
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.send_message(:'gc', 'Mit Opt-in', gen_random_uuid());
+reset role;
+select is(tests.events(:'ines', 'group_message', :'gc'), 1, 'with notify on she gets the group_message push');
+set local role service_role;
+select is((public.push_delivery((select id from public.push_events where recipient = :'ines' and kind = 'group_message' and conversation_id = :'gc')) ->> 'wanted')::boolean,
+  true, 'the delivery recheck wants it while notify is on');
+reset role;
+select tests.act_as(:'ines');
+select lives_ok(format($$ select public.set_group_notify(%L, false) $$, :'gc'), 'she turns notifications off again');
+reset role;
+set local role service_role;
+select is((public.push_delivery((select id from public.push_events where recipient = :'ines' and kind = 'group_message' and conversation_id = :'gc')) ->> 'wanted')::boolean,
+  false, 'a switch turned off since stops the event at delivery time');
+reset role;
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.send_message(:'gc', 'Wieder aus', gen_random_uuid());
+reset role;
+select is(tests.events(:'ines', 'group_message', :'gc'), 0, 'notify off again: no group_message push again');
+
+-- group_invite keeps pushing into a community (an invitee has no membership row).
+select is(public.group_invite_enqueue(:'gc', :'hela', array[:'jona']::uuid[], null), 1,
+  'an invitation into a community is still pushed');
+select is(tests.events(:'jona', 'group_invite', :'gc'), 1, 'the invitee has her group_invite event');
+
+-- chapter_reply is unchanged: buddy_replies and mute govern it, never notify.
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.create_group('Push Privat', array[:'ines', :'jona']::uuid[], gen_random_uuid()) as gp \gset
+select public.create_buddy_read(:'gp', '{"title":"Emma"}', gen_random_uuid()) as rp \gset
+select public.set_buddy_chapters(:'rp', 'count', 2);
+reset role;
+select id as pch from public.buddy_read_chapters where buddy_read_id = :'rp' and position = 2 \gset
+select tests.act_as(:'ines');
+select lives_ok(format($$ select public.set_group_notify(%L, false) $$, :'gp'), 'a private group member turns notifications off');
+select (public.send_message(:'gp', 'Kapitelkommentar', gen_random_uuid(), p_chapter => :'pch')).id as pcomment \gset
+reset role;
+delete from public.push_events;
+select tests.act_as(:'hela');
+select public.send_message(:'gp', 'Antwort', gen_random_uuid(), p_chapter => :'pch', p_reply_to => :'pcomment');
+reset role;
+select is(tests.events(:'ines', 'chapter_reply', :'gp'), 1,
+  'chapter_reply still reaches the answered writer with notify off');
 
 -- ------------------------------------------------------------------ who may call what
 

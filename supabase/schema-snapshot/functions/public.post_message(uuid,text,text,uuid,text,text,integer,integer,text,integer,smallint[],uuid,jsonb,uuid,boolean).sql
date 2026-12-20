@@ -44,6 +44,8 @@ begin
       from public.buddy_reads b
      where b.id = (select c.buddy_read_id from public.buddy_read_chapters c where c.id = p_chapter)
        and b.conversation_id = p_conversation
+       and not exists (select 1 from public.chat_groups g
+                        where g.conversation_id = b.conversation_id and g.visibility = 'public')
        for share;
     if v_status is not null then
       perform 1 from public.buddy_read_chapters c where c.id = p_chapter for share;
