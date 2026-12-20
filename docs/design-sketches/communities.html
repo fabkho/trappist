@@ -19,18 +19,25 @@
 .facts div { border-top: var(--stroke-hairline) solid var(--color-hairline-strong); padding-top: var(--spacing-inset); }
 
 .phone .page { padding-top: var(--spacing-ms); }
-.phone .page > .eyebrow { margin-bottom: var(--spacing-ms); }
-.toolbar, .segment, .selection-bar { margin-top: var(--spacing-inset); }
-.toolbar .in { padding: 0; }
-.toolbar input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--color-ink); }
-.toolbar input::placeholder { color: var(--color-ink-muted); }
+.phone-heading { min-height: 48px; }
+.phone-heading .round { width: 44px; height: 44px; }
+.phone-heading .quiet-action { background: var(--color-fill); box-shadow: none; }
+.toolbar, .segment { margin-top: var(--spacing-ms); }
+.search-field {
+  min-height: 48px; display: flex; align-items: center; gap: var(--spacing-ms);
+  padding-inline: var(--spacing-inset); border-radius: 99px; background: var(--color-fill-strong);
+}
+.search-field.has-query { padding-inline-end: 0; }
+.phone[data-radius='rectangle'] .search-field { border-radius: 12px; }
+.search-field input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: var(--text-input)/var(--text-input--line-height) var(--font-sans); color: var(--color-ink); }
+.search-field input::placeholder { color: var(--color-ink-muted); }
 .tool-actions { justify-content: flex-end; margin-top: var(--spacing-ms); }
 .tool-actions .btn { min-height: 44px; }
 button { appearance: none; border: 0; font: inherit; color: inherit; background: none; }
 .clear { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--color-ink-muted); }
 .group-label { margin: var(--spacing-inset) 0 var(--spacing-ms); }
 .chat { min-height: 60px; }
-.chat .headline, .discovery .headline { font-size: var(--text-body-large); line-height: var(--text-body-large--line-height); }
+.chat .headline { font-size: var(--text-body-large); line-height: var(--text-body-large--line-height); }
 .chat + .chat::before { background: var(--color-hairline-strong); }
 .chat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-copy { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -42,12 +49,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
 .cover.chat-icon { width: 24px; margin-inline: 6px; display: grid; place-items: center; background: var(--color-fill-strong); color: var(--color-ink); }
 .cover.chat-icon svg.i { width: 14px; height: 14px; }
 .joined { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--color-accent); }
-.discovery { margin-top: var(--spacing-inset); }
-.discovery .r { min-height: 64px; }
-.discovery .faces .avatar { width: 25px; height: 25px; font-size: var(--text-meta); }
-.chat .avatar, .discovery .avatar { box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
-.selection-bar { min-height: 44px; padding-block-end: var(--spacing-ms); border-bottom: var(--stroke-hairline) solid var(--color-hairline-strong); }
-.selection-bar .round { width: 44px; height: 44px; }
+.chat .avatar { box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
 .row-toggle { width: 100%; text-align: left; }
 .row-toggle[aria-pressed='true'] { background: var(--color-fill-strong); }
 .tick { width: 22px; height: 22px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; border: var(--stroke-hairline) solid var(--color-ink-faint); }
@@ -69,7 +71,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
 </style>
 </head>
 <body>
-<p class="eyebrow sheet-no">Skizzenblatt 01 · Papier / Blau</p>
+<p class="eyebrow sheet-no">Skizzenblatt 01 · Papier</p>
 <h1>Friends und Communities</h1>
 <p class="intro">Eine Chatliste mit zwei Abschnitten. Drei mögliche Einstiege für Communities. Alle Namen, Nachrichten und Zahlen sind erfunden.</p>
 
@@ -79,7 +81,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
   <div class="row-of-phones">
     <article class="shot">
       <h3>m1 · Gespräche und Gruppen</h3>
-      <p class="what">Eine gemeinsame Werkzeugleiste. Die Nadel markiert angeheftete Chats, der Punkt ungelesene Nachrichten.</p>
+      <p class="what">Communities oben rechts, darunter die Suche als Kapsel. Die Nadel markiert angeheftete Chats, der Punkt ungelesene Nachrichten.</p>
       <div class="phone" id="m1-friends-sections" data-state="list"></div>
     </article>
     <article class="shot">
@@ -89,7 +91,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
     </article>
     <article class="shot">
       <h3>m3 · Zwei Chats ausgewählt</h3>
-      <p class="what">Langes Drücken oder „Auswählen“ startet die Auswahl. Tippen wählt Zeilen an und ab. Die Suche beendet den Auswahlmodus.</p>
+      <p class="what">Langes Drücken oder „Auswählen“ startet die Auswahl. Die Aktionen stehen oben rechts. Tippen wählt Zeilen an und ab; die Suche beendet die Auswahl.</p>
       <div class="phone" id="m3-friends-selection" data-state="selection"></div>
     </article>
   </div>
@@ -113,8 +115,8 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
 </section>
 
 <section class="variant" aria-labelledby="tab-title">
-  <h2 id="tab-title">03 · Variante A: eigener Tab</h2>
-  <p class="what">Communities ist von überall in der Tab-Leiste erreichbar.</p>
+  <h2 id="tab-title">03 · Alternative A: eigener Tab</h2>
+  <p class="what">Communities ist über die Tab-Leiste von überall erreichbar. Die Aktion oben rechts führt zum selben Tab.</p>
   <div class="row-of-phones">
     <article class="shot">
       <h3>m5 · Fünf Tabs, Friends aktiv</h3>
@@ -135,30 +137,35 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
 </section>
 
 <section class="variant" aria-labelledby="friends-title">
-  <h2 id="friends-title">04 · Varianten B und C: Einstieg in Friends</h2>
+  <h2 id="friends-title">04 · Einstieg in Friends und Suchfeld-Alternative</h2>
   <p class="what">Die globale Tab-Leiste bleibt bei vier Einträgen.</p>
   <div class="row-of-phones">
     <article class="shot">
-      <h3>m6 · B: Communities entdecken</h3>
-      <p class="what">Eine Karte unter „Gruppen“ öffnet die eigene Seite <code>/communities</code>. Zurück führt wieder zur Chatliste.</p>
-      <div class="phone" id="m6-placement-friends-entry" data-state="entry"></div>
+      <h3>m6 · B: Communities oben rechts</h3>
+      <p class="what">Die Weltkugel im Friends-Kopf öffnet <code>/communities</code>. Zurück führt wieder zur Chatliste.</p>
+      <div class="phone" id="m6-placement-friends-entry" data-state="list"></div>
     </article>
     <article class="shot">
-      <h3>m7 · C: Chats | Communities</h3>
-      <p class="what">Der Segmentwechsel bleibt in Friends. Hier ist „Chats“ aktiv, die gemeinsame Werkzeugleiste steht darunter.</p>
+      <h3>m7 · Alternative C: Chats | Communities</h3>
+      <p class="what">„Chats“ ist aktiv; das Segment steht über der Suche. Die Weltkugel oben rechts wechselt zum Communities-Segment.</p>
       <div class="phone" id="m7-placement-segment" data-state="segment"></div>
+    </article>
+    <article class="shot">
+      <h3>m8 · Alternative: Suchfeld mit 12 px Radius</h3>
+      <p class="what">Gleiche Friends-Ansicht wie m1, aber mit abgerundetem Rechteck statt Kapsel.</p>
+      <div class="phone" id="m8-search-radius" data-state="list" data-radius="rectangle"></div>
     </article>
   </div>
 </section>
 
 <dl class="facts caption">
   <div><dt class="eyebrow">Abschnitte</dt><dd>Einzelchats unter „Gespräche“. Private Gruppen, gemeinsames Lesen mit Anruf und beigetretene öffentliche Communities unter „Gruppen“.</dd></div>
-  <div><dt class="eyebrow">Lokale Suche</dt><dd>Filtert beide Abschnitte, auch ausgeblendete Einzelchats. Keine Vorschläge oder Mitgliederliste im Suchmodus.</dd></div>
+  <div><dt class="eyebrow">Lokale Suche</dt><dd>Über die ganze Breite: Kapsel oder alternativ ein Rechteck mit 12 px Radius. Filtert beide Abschnitte, auch ausgeblendete Einzelchats. Keine Vorschläge im Suchmodus.</dd></div>
   <div><dt class="eyebrow">Anheften</dt><dd>Angeheftete Chats stehen in ihrem Abschnitt zuerst. Innerhalb der angehefteten und übrigen Chats gilt weiter: neueste Nachricht zuerst.</dd></div>
   <div><dt class="eyebrow">Löschen</dt><dd>Einzelchats werden nur für dich ausgeblendet und kehren bei einer neuen Nachricht zurück. Gruppen löschen heißt verlassen; die anderen sehen eine Systemzeile.</dd></div>
-  <div><dt class="eyebrow">Mehrfachauswahl</dt><dd>Langes Drücken oder „Auswählen“ öffnet den Modus. Tippen wechselt die Auswahl statt das Profil zu öffnen. Aktionen: anheften, lösen oder Papierkorb.</dd></div>
+  <div><dt class="eyebrow">Mehrfachauswahl</dt><dd>Langes Drücken oder „Auswählen“ startet den Modus. Tippen wechselt die Auswahl. Oben links steht die Anzahl; oben rechts kannst du anheften, lösen, löschen oder abbrechen.</dd></div>
   <div><dt class="eyebrow">A · Tab</dt><dd>Direkt von überall erreichbar, dafür fünf statt vier Tabs; mit Orga sind es sechs. Platz bei 390 px und 200 % Text prüfen.</dd></div>
-  <div><dt class="eyebrow">B · Eigene Route</dt><dd>Kein zusätzlicher Tab, aber ein Einstieg unterhalb der Gruppen. System-Zurück bringt dich von <code>/communities</code> zur vorherigen Liste zurück.</dd></div>
+  <div><dt class="eyebrow">B · Eigene Route</dt><dd>Kein zusätzlicher Tab. Die Weltkugel oben rechts in Friends öffnet <code>/communities</code>; mit Zurück landest du wieder bei deinen Chats.</dd></div>
   <div><dt class="eyebrow">C · Segment</dt><dd>Ohne Routenwechsel, aber zusätzlicher Platzbedarf über der Suche. Chatposition beim Umschalten halten und Resync bündeln, ohne doppelt zu laden.</dd></div>
 </dl>
 
@@ -178,7 +185,6 @@ const paths = {
   trash: '<path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   book: '<path d="M4 19V6a3 3 0 0 1 3-3h12v17H7a3 3 0 0 1 0-6h12M8 7h7"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
 }
 const icon = name => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${paths[name]}</svg>`
 const avatar = text => `<span class="avatar chat-icon" aria-hidden="true">${text}</span>`
@@ -218,23 +224,25 @@ function section(label, rows, selection) {
   return `<section><h5 class="eyebrow group-label">${label} <span class="faint">${rows.length}</span></h5><div class="group">${rows.map(row => chat(row, selection)).join('')}</div></section>`
 }
 
-function toolbar(search) {
+function toolbar(search, selection) {
   const label = 'Chats und Gruppen durchsuchen'
   return `<div class="toolbar">
-    <div class="field"><div class="in${search ? ' focus' : ''}">
+    <div class="search-field${search ? ' has-query' : ''}">
       <span class="flex muted">${icon('search')}</span><input aria-label="${label}" placeholder="${label}" value="${search ? 'kr' : ''}" readonly>
       ${search ? `<button class="clear" aria-label="Suche leeren">${icon('x')}</button>` : ''}
-    </div></div>
-    <div class="tool-actions flex g8"><button class="btn secondary sm">Auswählen</button><button class="btn quiet sm">${icon('plus')} Neue Gruppe</button></div>
+    </div>
+    ${selection ? '' : `<div class="tool-actions flex g8"><button class="btn secondary sm">Auswählen</button><button class="btn quiet sm">${icon('plus')} Neue Gruppe</button></div>`}
   </div>`
 }
 
-function selectionBar(count) {
-  return `<div class="selection-bar flex center between"><strong class="headline">${count} ausgewählt</strong><div class="flex g8">
+function heading(isCommunities, selection) {
+  const title = selection ? `${selection.size} ausgewählt` : isCommunities ? 'Communities' : 'Friends'
+  const actions = selection ? `<div class="flex g8">
     <button class="round" aria-label="Anheften oder lösen">${icon('pin')}</button>
     <button class="round err" aria-label="Löschen">${icon('trash')}</button>
     <button class="round" aria-label="Auswahl abbrechen">${icon('x')}</button>
-  </div></div>`
+  </div>` : isCommunities ? '' : `<button class="round quiet-action" aria-label="Communities">${icon('globe')}</button>`
+  return `<div class="phone-heading flex center between"><h4 class="${selection ? 'headline' : 'large-title'}">${title}</h4>${actions}</div>`
 }
 
 function confirmSheet(mixed) {
@@ -251,11 +259,6 @@ function tabbar(variant, active) {
   return `<nav class="tabbar glass" data-variant="${variant ?? 'four'}" aria-label="App-Tabs">${tabs.filter(([key]) => (variant || key !== 'globe') && (variant === 'six' || key !== 'orga')).map(([key, title]) => `<span${key === active ? ' class="on" aria-current="page"' : ''}>${icon(key)}<span>${title}</span></span>`).join('')}</nav>`
 }
 
-const discovery = `<div class="group discovery"><button class="r row-toggle">
-  <span class="grow col g4">
-    <span class="headline">Communities entdecken</span><span class="caption muted">Papierboote · Nachtlektüre</span>
-  </span><span class="faces flex g4">${avatar('PB')}${avatar('NL')}</span><span class="muted flex">${icon('chevron')}</span>
-</button></div>`
 const suggestions = `<h5 class="eyebrow group-label">Vorschläge · Alle Mitglieder</h5><div class="group"><div class="r">${avatar('NS')}<span class="caption muted">Nele und weitere Mitglieder</span></div></div>`
 const segment = '<div class="group segment" aria-label="Friends-Bereich"><button class="pill on" aria-pressed="true">Chats</button><button class="pill" aria-pressed="false">Communities</button></div>'
 const communityPreview = '<p class="subhead muted">Finde eine Runde zum Mitlesen.</p><h5 class="eyebrow group-label">Entdecken</h5><div class="group"><div class="r"><span class="headline">Papierboote</span></div><div class="r"><span class="headline">Nachtlektüre</span></div></div>'
@@ -268,14 +271,13 @@ for (const phone of document.querySelectorAll('.phone')) {
   const match = rows => search ? rows.filter(row => row.name.toLowerCase().includes('kr')) : rows
   phone.innerHTML = `<div class="status" aria-hidden="true"><span>9:41</span><i></i></div>
     <div class="scroll"><div class="page">
-      <p class="eyebrow">Dienstag, 12. Januar</p>
-      <h4 class="large-title">${isCommunities ? 'Communities' : 'Friends'}</h4>
+      ${heading(isCommunities, selection)}
       ${isCommunities ? communityPreview : `
         ${state === 'segment' ? segment : ''}
-        ${selection ? selectionBar(selection.size) : toolbar(search)}
+        ${toolbar(search, selection)}
         ${section('Gespräche', match(search ? [...direct, hidden] : direct), selection)}
         ${section('Gruppen', match(groups), selection)}
-        ${state === 'entry' ? discovery : state === 'list' ? suggestions : ''}`}
+        ${state === 'list' ? suggestions : ''}`}
     </div></div>
     ${tabbar(tabs, isCommunities ? 'globe' : 'people')}
     ${confirm ? confirmSheet(confirm === 'mixed') : ''}
