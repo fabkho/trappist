@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.34.0](https://github.com/fabkho/trappist/compare/v1.33.3...v1.34.0) (2026-12-20)
+
+
+### Features
+
+* **chat:** composer rail and compact anchored GIF palette, server-side klipy-gif ([#406](https://github.com/fabkho/trappist/issues/406)) ([67320b2](https://github.com/fabkho/trappist/commit/67320b22a266f5fabc48235c16f8dfd28298a217))
+* **create-sheets:** implement idea B collapsible member search ([#407](https://github.com/fabkho/trappist/issues/407)) ([8ccab43](https://github.com/fabkho/trappist/commit/8ccab431bbd89059c6a5b7c088b2737a1b464501))
+
+
+### Fixes
+
+* **friends:** repair selection taps and header actions ([#408](https://github.com/fabkho/trappist/issues/408)) ([c96754e](https://github.com/fabkho/trappist/commit/c96754e8dec683f95089f540b6f6fd656f1241d4))
+
 ## [1.33.3](https://github.com/fabkho/trappist/compare/v1.33.2...v1.33.3) (2026-12-20)
 
 
