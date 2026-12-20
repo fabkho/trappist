@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.34.3](https://github.com/fabkho/trappist/compare/v1.34.2...v1.34.3) (2026-12-20)
+
+
+### Fixes
+
+* **chat:** bump @fabkho/ui to v0.15.2 for multiline composer scrolling ([#419](https://github.com/fabkho/trappist/issues/419)) ([300b482](https://github.com/fabkho/trappist/commit/300b48252fa5be8d209d0f30828b4d6267a4208f))
+* **friends:** rank chat search results by relevance ([#417](https://github.com/fabkho/trappist/issues/417)) ([b08b589](https://github.com/fabkho/trappist/commit/b08b58927e27edd55c4f5678e8c3a067ecc8ad58))
+
 ## [1.34.2](https://github.com/fabkho/trappist/compare/v1.34.1...v1.34.2) (2026-12-20)
 
 
