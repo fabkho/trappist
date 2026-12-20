@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.1](https://github.com/fabkho/trappist/compare/v1.35.0...v1.35.1) (2026-12-20)
+
+
+### Fixes
+
+* **e2e:** mark feature intro as seen in test sessions ([#424](https://github.com/fabkho/trappist/issues/424)) ([dbcf2f8](https://github.com/fabkho/trappist/commit/dbcf2f8284f6fcb06304f3fe54b329a51d36059a))
+
 ## [1.35.0](https://github.com/fabkho/trappist/compare/v1.34.3...v1.35.0) (2026-12-20)
 
 
