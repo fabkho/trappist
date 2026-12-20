@@ -7,7 +7,8 @@ create table public.chat_group_members (
   left_at timestamp with time zone,
   left_reason text,
   last_read_at timestamp with time zone,
-  muted_until timestamp with time zone
+  muted_until timestamp with time zone,
+  notify boolean default true not null
 );
 
 -- constraints
