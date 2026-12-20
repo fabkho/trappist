@@ -16,6 +16,10 @@ begin
   if not found or not public.group_member_active(v_read.conversation_id, v_uid) then
     raise exception 'buddy_read_unavailable' using errcode = 'check_violation';
   end if;
+  if exists (select 1 from public.chat_groups g
+              where g.conversation_id = v_read.conversation_id and g.visibility = 'public') then
+    raise exception 'community_not_allowed' using errcode = 'check_violation';
+  end if;
   -- Under a share lock on the read: an archive that commits first is seen, one that comes later waits.
   select * into v_read from public.buddy_reads b where b.id = p_buddy_read for share;
   if v_read.status = 'archived' then

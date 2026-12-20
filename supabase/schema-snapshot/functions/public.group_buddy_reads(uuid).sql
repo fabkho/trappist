@@ -14,6 +14,10 @@ begin
   if not public.group_member_active(p_conversation, v_uid) then
     raise exception 'group_unavailable' using errcode = 'check_violation';
   end if;
+  if exists (select 1 from public.chat_groups g
+              where g.conversation_id = p_conversation and g.visibility = 'public') then
+    return '[]'::jsonb;
+  end if;
   select m.joined_at into v_joined from public.chat_group_members m
    where m.conversation_id = p_conversation and m.member_id = v_uid;
 

@@ -28,6 +28,10 @@ begin
   end if;
 
   perform public.group_lock(p_conversation);
+  if exists (select 1 from public.chat_groups g
+              where g.conversation_id = p_conversation and g.visibility = 'public') then
+    raise exception 'community_not_allowed' using errcode = 'check_violation';
+  end if;
   v_role := public.group_active_role(p_conversation, v_uid);
   if v_role is null then
     raise exception 'group_unavailable' using errcode = 'check_violation';

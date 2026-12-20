@@ -58,6 +58,7 @@ begin
                'kind', 'group',
                'conversation_id', g.conversation_id,
                'title', g.title,
+               'visibility', g.visibility,
                'photo_path', g.photo_path,
                'book_cover', g.book ->> 'cover',
                'faces', f.faces,

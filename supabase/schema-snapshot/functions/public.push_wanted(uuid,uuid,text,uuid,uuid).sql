@@ -43,11 +43,15 @@ AS $function$
                    -- Invited, not yet a member (D24); who is in already has no use for the invitation.
                    when p_kind = 'group_invite' then not public.group_member_active(p_conversation, p_recipient)
                    else public.group_member_active(p_conversation, p_recipient)
-                        -- A mute silences the messages, not „you were added“.
+                        -- A mute silences the messages, not „you were added“; a community's own switch (notify,
+                        -- false on entry) silences the messages too, never the invitation or the addition.
                         and (p_kind <> 'group_message'
-                             or not coalesce((select m.muted_until > now()
-                                                from public.chat_group_members m
-                                               where m.conversation_id = p_conversation and m.member_id = p_recipient), false))
+                             or (coalesce((select m.notify
+                                             from public.chat_group_members m
+                                            where m.conversation_id = p_conversation and m.member_id = p_recipient), true)
+                                 and not coalesce((select m.muted_until > now()
+                                                     from public.chat_group_members m
+                                                    where m.conversation_id = p_conversation and m.member_id = p_recipient), false)))
                  end
            else
              p_actor is not null

@@ -8,7 +8,7 @@
 -- is not in it.
 
 begin;
-select plan(63);
+select plan(66);
 
 create schema if not exists tests;
 
@@ -291,6 +291,16 @@ insert into public.messages (conversation_id, sender_id, kind, body, client_id, 
 select :'g', :'berit', 'text', 'wenige ' || n, gen_random_uuid(), clock_timestamp() from generate_series(1, 7) n;
 select tests.act_as(:'ida');
 select is(tests.row(:'g', 'unread'), '7', 'below the cap it is exact');
+reset role;
+
+-- ---------------------------------------------------------- visibility (D5)
+
+select tests.act_as(:'ida');
+select is(tests.row(:'g', 'visibility'), 'private', 'a private group says private in its inbox row');
+select is((select e ? 'visibility' from jsonb_array_elements(public.inbox() -> 'conversations') e
+             where e ->> 'conversation_id' = :'c_ib'::text), false, 'a direct row carries no visibility');
+select public.create_community('Offene Runde', 'Text', null, gen_random_uuid()) as comm \gset
+select is(tests.row(:'comm', 'visibility'), 'public', 'a community says public in its inbox row');
 reset role;
 
 select * from finish();

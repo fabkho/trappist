@@ -9,6 +9,7 @@ AS $function$
     from public.feed_book_posts b
     join public.chat_groups g on g.conversation_id = p_conversation
    where b.post_id = p_post
+     and g.visibility <> 'public'
   on conflict (source_post_id) do nothing;
 $function$
 ;
