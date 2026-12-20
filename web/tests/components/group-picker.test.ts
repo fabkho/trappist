@@ -6,8 +6,8 @@ import GroupMemberPicker from '~/components/group/GroupMemberPicker.vue'
 import { stubs } from './stubs'
 
 /**
- * `GroupMemberPicker` (components/group, docs/plans/groups.md, g4): a thin wrapper over the base's `UiCheckList` with her
- * connections. The base's own tests cover the list; here the wrapper's contract: the real list is mounted (filter, native
+ * `GroupMemberPicker` (components/group, docs/plans/groups.md, g4): a thin wrapper over the base's `UiCheckList` with the
+ * members she may add. The base's own tests cover the list; here the wrapper's contract: the real list is mounted (filter, native
  * checkboxes, the count line), the minimum is said while there are fewer, the chosen faces come as a row, the ids chosen are
  * the model.
  */
@@ -31,9 +31,9 @@ const render = (picked: string[] = [], props: Record<string, unknown> = {}) =>
 let w: ReturnType<typeof render>
 
 describe('the member picker', () => {
-  it('lists her connections as native checkboxes inside one named fieldset', () => {
+  it('lists the members she may add as native checkboxes inside one named fieldset', () => {
     w = render()
-    expect(w.get('fieldset').find('legend').text()).toBe('Verbindungen')
+    expect(w.get('fieldset').find('legend').text()).toBe('Mitglieder')
     expect(w.findAll('input[type="checkbox"]')).toHaveLength(3)
     expect(w.text()).toContain('Berit Brandt')
   })

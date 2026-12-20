@@ -1,4 +1,3 @@
-import type { InboxConversation } from './inbox'
 import type { GroupInfo, GroupMember } from './groups'
 
 /**
@@ -6,34 +5,49 @@ import type { GroupInfo, GroupMember } from './groups'
  * who can be picked, and which entries a member's row offers an admin. Framework-free, so Vitest drives it in plain Node.
  */
 
-/** A group has at least two others besides her (D13) and at most 30 members with her (D4). */
+/** A group has at least two others besides her (D13) and at most 30 members with her (D4); a public group may grow to 200. */
 export const GROUP_MIN_PICKED = 2
 export const GROUP_MAX_MEMBERS = 30
+export const GROUP_PUBLIC_MAX_MEMBERS = 200
 export const GROUP_TITLE_MAX = 60
 
-/** A person the picker offers: a connection of hers. */
+export type GroupVisibility = 'private' | 'public'
+
+/** A group's member cap: 30 for a group made by hand (D4), 200 for a public one. */
+export const groupCap = (visibility: GroupVisibility = 'private'): number =>
+  visibility === 'public' ? GROUP_PUBLIC_MAX_MEMBERS : GROUP_MAX_MEMBERS
+
+/** A person the picker offers: someone she may add to a group. */
 export type Pickable = { id: string; name: string; avatarUrl: string | null }
 
+/** A row of `addable_members()`: everyone she may add (complete, visible both ways, not hidden or banned, not herself). */
+export type AddableMemberRow = { id: string; name: string; avatar_path: string | null; updated_at: string }
+
+/** A row of `addable_members()` as the picker lists it; `avatar` turns a picture's path into a URL. */
+export const toPickable = (row: AddableMemberRow, avatar: (path: string) => string): Pickable => ({
+  id: row.id,
+  name: row.name,
+  avatarUrl: row.avatar_path ? avatar(row.avatar_path) : null,
+})
+
 /**
- * Her connections, from the 1:1 rows the inbox already holds (so the picker costs no request): a direct row with a member
- * behind it. A deleted account (`departed`) and the host's row (a host's 1:1 may have no connection behind it, and the
- * database adds only connections, D3) are left out, and so is everybody in `exclude` (the members already in the group).
- * By name, so the list is the same each time she opens it.
+ * Who the picker offers: the rows `addable_members()` returned (the database decides who she may see and add), without
+ * `exclude` (the members already in the group) and nobody twice, by name so the list is the same each time she opens it.
  */
-export function pickableMembers(rows: readonly InboxConversation[], exclude: ReadonlySet<string> = new Set()): Pickable[] {
+export function pickableMembers(rows: readonly Pickable[], exclude: ReadonlySet<string> = new Set()): Pickable[] {
   const seen = new Set<string>()
   const out: Pickable[] = []
   for (const row of rows) {
-    if (row.kind !== 'direct' || row.departed || row.isHost || !row.memberId) continue
-    if (exclude.has(row.memberId) || seen.has(row.memberId)) continue
-    seen.add(row.memberId)
-    out.push({ id: row.memberId, name: row.name, avatarUrl: row.avatarUrl })
+    if (exclude.has(row.id) || seen.has(row.id)) continue
+    seen.add(row.id)
+    out.push(row)
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
-/** How many more a group can take: 30 minus the members it has (D4). */
-export const roomLeft = (memberCount: number): number => Math.max(0, GROUP_MAX_MEMBERS - memberCount)
+/** How many more a group can take: its cap minus the members it has (D4: 30 for a private group). */
+export const roomLeft = (memberCount: number, visibility: GroupVisibility = 'private'): number =>
+  Math.max(0, groupCap(visibility) - memberCount)
 
 /** The name as the database will have it: trimmed, 1–60. */
 export const titleValid = (title: string): boolean => {

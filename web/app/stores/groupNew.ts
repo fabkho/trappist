@@ -1,14 +1,16 @@
 import { defineStore } from 'pinia'
+import { groups as copy } from '~/copy/groups'
 import { newClientId } from '~/data/chat'
-import { GROUP_MAX_MEMBERS, GROUP_MIN_PICKED, pickableMembers, titleValid, type Pickable } from '~/data/groupManage'
+import { GROUP_MIN_PICKED, groupCap, pickableMembers, titleValid, type Pickable } from '~/data/groupManage'
 import { createGroups } from '~/data/groups'
 import { useInboxStore } from '~/stores/inbox'
 
 /**
  * „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand, mock g4–g5): the two-step sheet's state. Step 1 „Wer ist dabei?“
- * picks at least two of her connections (D13; the list is the 1:1 rows the inbox holds, so it costs no request), step 2
- * „Name und Bild“ names the group and may give it a picture. `create` resolves to the conversation's id (the chat's address) or null with `error`.
- * The `clientId` lives as long as one sheet opening, so a retry after a lost answer meets the same group, never a second.
+ * picks at least two members from `addable_members()` (everyone she may add, not only her connections), read once when the
+ * sheet opens; step 2 „Name und Bild“ names the group and may give it a picture. `create` resolves to the conversation's id
+ * (the chat's address) or null with `error`. The `clientId` lives as long as one sheet opening, so a retry after a lost
+ * answer meets the same group, never a second.
  */
 export type NewGroupStep = 'who' | 'name'
 
@@ -22,18 +24,46 @@ export const useGroupNewStore = defineStore('groupNew', () => {
   /** The picture she chose in step 2 (a cropped JPEG), kept until „Erstellen“; the group needs to exist before it can go up. */
   const photo = ref<Blob | null>(null)
   const photoUrl = ref<string | null>(null)
+  /** Everyone she may add (`addable_members`), by name. */
+  const options = ref<Pickable[]>([])
+  const optionsLoading = ref(false)
+  const optionsError = ref<string | null>(null)
+  let optionsSeq = 0
   let clientId = newClientId()
 
-  /** Her connections, by name, as the picker lists them. */
-  const options = computed<Pickable[]>(() => pickableMembers(useInboxStore().conversations))
-  /** „Weiter“ waits for two (D13). */
-  const canContinue = computed(() => picked.value.length >= GROUP_MIN_PICKED && picked.value.length <= GROUP_MAX_MEMBERS - 1)
+  /** „Weiter“ waits for two (D13); a private group takes at most 29 others beside her (D4). */
+  const maxPicked = computed(() => groupCap() - 1)
+  const canContinue = computed(() => picked.value.length >= GROUP_MIN_PICKED && picked.value.length <= maxPicked.value)
   const canCreate = computed(() => canContinue.value && titleValid(title.value) && !busy.value)
 
   function setPhoto(blob: Blob | null) {
     if (photoUrl.value) URL.revokeObjectURL(photoUrl.value)
     photo.value = blob
     photoUrl.value = blob ? URL.createObjectURL(blob) : null
+  }
+
+  /** Reads the picker's list, or tries again after a failure. */
+  async function reload() {
+    const seq = ++optionsSeq
+    optionsLoading.value = true
+    optionsError.value = null
+    const client = useBackend()
+    if (!client) {
+      if (seq !== optionsSeq) return
+      options.value = []
+      optionsError.value = copy.new.who.loadFailed
+      optionsLoading.value = false
+      return
+    }
+    const result = await createGroups(client).addableMembers()
+    if (seq !== optionsSeq) return
+    optionsLoading.value = false
+    if (result.error !== null) {
+      options.value = []
+      optionsError.value = result.error
+      return
+    }
+    options.value = pickableMembers(result.data)
   }
 
   function show() {
@@ -45,6 +75,7 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     busy.value = false
     clientId = newClientId()
     open.value = true
+    void reload()
   }
 
   function close() {
@@ -86,5 +117,27 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     return result.data
   }
 
-  return { open, step, picked, title, busy, error, photo, photoUrl, options, canContinue, canCreate, show, close, setPhoto, next, back, create }
+  return {
+    open,
+    step,
+    picked,
+    title,
+    busy,
+    error,
+    photo,
+    photoUrl,
+    options,
+    optionsLoading,
+    optionsError,
+    maxPicked,
+    canContinue,
+    canCreate,
+    show,
+    close,
+    setPhoto,
+    reload,
+    next,
+    back,
+    create,
+  }
 })

@@ -82,14 +82,14 @@ export const groups = {
       confirm: 'Entfernen',
     },
     renameSheet: { title: 'Name ändern', label: 'Name der Gruppe', save: 'Sichern' },
-    addSheet: { title: 'Mitglieder hinzufügen', save: 'Hinzufügen', none: 'Alle deine Verbindungen sind schon in der Gruppe.', full: 'Diese Gruppe ist voll.' },
+    addSheet: { title: 'Mitglieder hinzufügen', save: 'Hinzufügen', loading: 'Mitglieder werden geladen …', loadFailed: 'Die Mitglieder konnten nicht geladen werden.', retry: 'Erneut laden', none: 'Alle, die du hinzufügen kannst, sind schon in der Gruppe.', full: 'Diese Gruppe ist voll.' },
   },
 
   /** „Neue Gruppe“ (mock g4, g5): the entry in Friends and the two-step sheet. */
   new: {
     button: 'Neue Gruppe',
     title: 'Neue Gruppe',
-    who: { heading: 'Wer ist dabei?', next: 'Weiter', list: 'Verbindungen', none: 'Du hast noch keine Verbindungen. Sobald ihr euch verbunden habt, kannst du eine Gruppe gründen.' },
+    who: { heading: 'Wer ist dabei?', next: 'Weiter', list: 'Mitglieder', loading: 'Mitglieder werden geladen …', loadFailed: 'Die Mitglieder konnten nicht geladen werden.', retry: 'Erneut laden', none: 'Es gibt gerade niemanden, den du hinzufügen kannst.' },
     /** Names the faces row of the chosen ones for a screen reader. */
     chosen: 'Ausgewählt',
     name: {

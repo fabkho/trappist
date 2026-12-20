@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { GROUP_MAX_MEMBERS, hasActions, memberActions, pickableMembers, roomLeft, titleValid } from '@/data/groupManage'
+import {
+  GROUP_MAX_MEMBERS,
+  GROUP_PUBLIC_MAX_MEMBERS,
+  groupCap,
+  hasActions,
+  memberActions,
+  pickableMembers,
+  roomLeft,
+  titleValid,
+  toPickable,
+  type AddableMemberRow,
+  type Pickable,
+} from '@/data/groupManage'
 import type { GroupInfo, GroupMember } from '@/data/groups'
-import type { InboxConversation } from '@/data/inbox'
 
 /**
  * The client's rules before it asks the database (data/groupManage.ts, docs/plans/groups.md D3–D5, D13): who the picker offers
@@ -9,40 +20,49 @@ import type { InboxConversation } from '@/data/inbox'
  * offering what would be refused.
  */
 
-const direct = (over: Partial<Extract<InboxConversation, { kind: 'direct' }>>): InboxConversation => ({
-  kind: 'direct',
-  conversationId: `c-${over.memberId ?? 'x'}`,
-  memberId: 'm',
-  name: 'Name',
-  isHost: false,
-  avatarUrl: null,
-  departed: false,
-  lastMessage: null,
-  unread: 0,
+const row = (over: Partial<AddableMemberRow> & { id: string; name: string }): AddableMemberRow => ({
+  avatar_path: null,
+  updated_at: '2027-05-03T10:00:00Z',
   ...over,
 })
+const avatar = (path: string) => `https://a.test/${path}`
+const pickable = (over: Partial<AddableMemberRow> & { id: string; name: string }): Pickable => toPickable(row(over), avatar)
 
-describe('the picker lists her connections', () => {
-  it('takes the 1:1 rows with a member behind them, by name, without a deleted account, the host or a group', () => {
-    const rows: InboxConversation[] = [
-      direct({ memberId: 'c', name: 'Clara Keller' }),
-      direct({ memberId: 'b', name: 'Berit Brandt' }),
-      direct({ memberId: null, name: 'Gelöschtes Mitglied', departed: true }),
-      direct({ memberId: 'h', name: 'Hanna Host', isHost: true }),
-      { kind: 'group', conversationId: 'g', name: 'Krimi', photoUrl: null, bookCover: null, faces: [], memberCount: 3, lastMessage: null, last: null, unread: 0, muted: false },
+describe('the picker lists everyone she may add', () => {
+  it('maps an `addable_members()` row, turning its picture path into a URL', () => {
+    expect(pickable({ id: 'b', name: 'Berit Brandt', avatar_path: 'berit/a.jpg' })).toEqual({
+      id: 'b',
+      name: 'Berit Brandt',
+      avatarUrl: 'https://a.test/berit/a.jpg',
+    })
+    expect(pickable({ id: 'c', name: 'Clara Keller' })).toEqual({ id: 'c', name: 'Clara Keller', avatarUrl: null })
+  })
+
+  it('lists the rows by name, without the members already in the group and without repeats', () => {
+    const rows = [
+      pickable({ id: 'c', name: 'Clara Keller' }),
+      pickable({ id: 'b', name: 'Berit Brandt' }),
+      pickable({ id: 'b', name: 'Berit Brandt' }),
     ]
     expect(pickableMembers(rows).map((p) => p.id)).toEqual(['b', 'c'])
-  })
-
-  it('leaves out who is in the group already and lists nobody twice', () => {
-    const rows = [direct({ memberId: 'b', name: 'Berit' }), direct({ memberId: 'b', name: 'Berit' }), direct({ memberId: 'c', name: 'Clara' })]
     expect(pickableMembers(rows, new Set(['c'])).map((p) => p.id)).toEqual(['b'])
+    expect(pickableMembers([...rows, pickable({ id: 'a', name: 'Anna Albers' })], new Set(['c'])).map((p) => p.id)).toEqual(['a', 'b'])
   })
 
-  it('knows the room a group has left (D4: 30 members) and what a name may be (1–60)', () => {
-    expect(roomLeft(3)).toBe(GROUP_MAX_MEMBERS - 3)
+  it('knows the cap of a private (30) and a public (200) group and the room it has left (D4)', () => {
+    expect(groupCap()).toBe(30)
+    expect(groupCap('private')).toBe(GROUP_MAX_MEMBERS)
+    expect(groupCap('public')).toBe(GROUP_PUBLIC_MAX_MEMBERS)
+    expect(GROUP_PUBLIC_MAX_MEMBERS).toBe(200)
+    expect(roomLeft(3)).toBe(27)
     expect(roomLeft(30)).toBe(0)
     expect(roomLeft(31)).toBe(0)
+    expect(roomLeft(3, 'public')).toBe(197)
+    expect(roomLeft(200, 'public')).toBe(0)
+    expect(roomLeft(201, 'public')).toBe(0)
+  })
+
+  it('knows what a name may be (1–60)', () => {
     expect(titleValid('')).toBe(false)
     expect(titleValid('   ')).toBe(false)
     expect(titleValid(' Krimi-Runde ')).toBe(true)

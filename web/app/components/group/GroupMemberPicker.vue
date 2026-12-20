@@ -5,8 +5,8 @@ import type { Pickable } from '~/data/groupManage'
 import { initialsAvatar } from '~/data/initialsAvatar'
 
 // Who to put in a group (docs/plans/groups.md, § UI, mock g4): a thin wrapper over the base's `UiCheckList` (filter, a native
-// checkbox row each, the count line, `min` / `max`) with Trappist's connections, their faces and the chosen faces as a row.
-// The picker knows no request: the options are the 1:1 rows she already has (`pickableMembers`). `v-model` is the ids
+// checkbox row each, the count line, `min` / `max`) with the members she may add, their faces and the chosen faces as a row.
+// The picker knows no request: the options are `addable_members()` rows already mapped (`Pickable`). `v-model` is the ids
 // ticked, in the order they were ticked. Used by „Neue Gruppe“ (min 2) and „Mitglieder hinzufügen“ (min 1, max = room left).
 const props = withDefaults(
   defineProps<{
