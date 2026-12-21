@@ -28,7 +28,7 @@ const SOMETHING_WRONG = translateProfileError('')
  *   nobody is changing right now; for the tapped one only if it is the answer
  *   to her latest tap. A refusal (offline) puts the switch back where the
  *   database has it, with a sentence under the group.
- * - **"Für Mitglieder sichtbar"** (every account): the same
+ * - **"Für Mitglieder sichtbar"** (admins only, never the host): the same
  *   optimistic switch over `accounts.hidden` (`setHidden`), on = visible. A
  *   refusal puts it back with the database's sentence under it. What the
  *   database confirms is written into her own profile too, so Mein Profil
