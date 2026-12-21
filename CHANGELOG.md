@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.1](https://github.com/fabkho/trappist/compare/v1.36.0...v1.36.1) (2026-12-21)
+
+
+### Fixes
+
+* **profiles:** revert public-by-default visibility change ([#431](https://github.com/fabkho/trappist/issues/431)) ([54d872e](https://github.com/fabkho/trappist/commit/54d872e7b0c27462eb74afd12e41ef42b0c65ce5))
+
 ## [1.36.0](https://github.com/fabkho/trappist/compare/v1.35.2...v1.36.0) (2026-12-21)
 
 
