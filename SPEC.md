@@ -212,12 +212,11 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   Without a note for the current version the line still shows, nothing opens by itself and the sheet shows the
   newest older note. After an update the signed-in app opens the sheet once on each device (the last version seen
   is kept locally; a first start only remembers it).
-- **"Für Mitglieder sichtbar"** (admins only, not the host; on by default): an admin hides her profile from
-  members without removing it (the owner's account: visible while trying the app with somebody, hidden once
-  it is public). Hidden, members (and other admins on their map) see her exactly as an unfinished profile:
-  not on the map, no sheet, no request to her; she still sees everybody but asks nobody while hidden.
-  Existing conversations and pending requests stay on both sides; the Orga still sees her ("verborgen").
-  Her profile tab says "Für Mitglieder ausgeblendet". The host must stay reachable and cannot hide.
+- **"Für Mitglieder sichtbar"** (every account; public by default): any account (member, admin or host)
+  hides her profile from members without removing it. Hidden, members (and other admins on their map) see
+  her exactly as an unfinished profile: not on the map, no sheet, no request to her; she still sees
+  everybody but asks nobody while hidden. Existing conversations, pending requests and groups stay on both
+  sides; the Orga still sees her ("verborgen"). Her profile tab says "Für Mitglieder ausgeblendet".
 
 ### 4.6 Orga (inside the app, admins only: a 4th tab "Orga")
 - Built as variant C "Liste" with A's tiles as the head (`fabkho/proto-orga`): an overview (counts,
@@ -321,8 +320,8 @@ F3 adds **photo posts** (1–4 photos and an optional caption) and GIFs in comme
 ```
 accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 terms_accepted_at, created_at, is_host (≤ 1, an admin; server-side only),
-                banned_at, banned_by, ban_reason, hidden (an admin's profile hidden from members; never
-                the host; set_profile_hidden() only)   -- private: own row + admins
+                banned_at, banned_by, ban_reason, hidden (the account hid its profile from members; any
+                account, public by default; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
                 lat, lng (jittered ~2 km server-side, Germany only), city2, lat2, lng2 (the optional second
@@ -408,7 +407,7 @@ Row-Level Security (all tables):
   reads only her own rows; a complete member reads complete members only; incomplete profiles are
   invisible to everyone but their owner; admins read everything. The rule is one function,
   `member_visible(id)`, which the gate policies, the map, the profile sheet and connect requests all
-  ask; blocked/blocking pairs (M4) join there. An admin who hid her profile (`accounts.hidden`) is
+  ask; blocked/blocking pairs (M4) join there. A member who hid her profile (`accounts.hidden`) is
   invisible there too, to everyone but herself; what already exists between two members asks
   `visible_between` alone and ignores the flag (below).
 - The map and the profile sheet read through `map_members()` (every member she may see, herself as
@@ -644,15 +643,18 @@ Row-Level Security (all tables):
   her sessions, so GoTrue refuses her refresh and her next code (`user_banned`); her address goes into
   `banned_emails`, which the signup and confirmation triggers refuse (`email_banned`), also for a new
   account. `unban_member` clears all of it.
-- **Hidden admin**: `accounts.hidden`, written only by `set_profile_hidden(hidden)` → the flag as stored
-  (an admin about her own account; `admin_only` for a member or a banned admin, `host_cannot_hide` for the
-  host; idempotent; each change logged as `profile_hidden` / `profile_shown`). Checks: only an admin
-  (`accounts_hidden_is_admin`), never the host (`accounts_host_not_hidden`). `member_visible(id)` adds `not
-  hidden` for anybody but the caller, so the gate policies, `map_members()`, `member_profile()`,
-  `request_connection()` and the connections select policy hide her. `visible_between()` does not: her
-  conversations (`conversation_party`, `inbox()`, `conversation_info`, sending, reading, Realtime), pending
-  requests (answering, withdrawing) and push (`push_wanted()`) are unchanged. While hidden she asks nobody
-  (`connection_requester_hidden`). `admin_members()` and `admin_member()` carry `hidden`; so does the export.
+- **Hidden profile**: `accounts.hidden`, public (false) by default, written only by
+  `set_profile_hidden(hidden)` → the flag as stored (any authenticated, non-banned account about its own
+  account; `not_signed_in` for nobody signed in or a missing account, `account_banned` for a banned one,
+  `profile_hidden_required` for null; idempotent; each change logged as `profile_hidden` /
+  `profile_shown`). No role checks remain (the old `accounts_hidden_is_admin` and
+  `accounts_host_not_hidden` are gone): a hidden admin may be demoted or made the host. `member_visible(id)`
+  adds `not hidden` for anybody but the caller, so the gate policies, `map_members()`,
+  `member_profile()`, `request_connection()` and the connections select policy hide her.
+  `visible_between()` does not: her conversations (`conversation_party`, `inbox()`,
+  `conversation_info`, sending, reading, Realtime), pending requests (answering, withdrawing), groups and
+  push (`push_wanted()`) are unchanged. While hidden she asks nobody (`connection_requester_hidden`).
+  `admin_members()` and `admin_member()` carry `hidden`; so does the export.
 - **Orga functions** (M5), security definer, `admin_only` for anyone but an admin who is not banned,
   none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
@@ -826,17 +828,18 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
 - **"Incomplete" means members still in the wizard**: an admin without a profile is not counted or
   listed as incomplete (worker).
 
-Decided for hiding an admin (the owner's decision, and the worker's where marked):
+Decided for hiding a profile (the owner's decision, 2026-12-20, and the worker's where marked):
 
-- **An admin may hide her profile from members**, kept and reversible, in her settings; default visible.
-  Never the host, who must stay reachable. The Orga still sees her, marked "verborgen".
+- **Every account is public by default; any account (member, admin or host) may hide its own profile**
+  from members, kept and reversible, in Einstellungen → Sichtbarkeit. The Orga still sees her, marked
+  "verborgen".
 - **Hidden reads like an unfinished profile** (map, sheet, requests, the gate), for other admins' maps too;
-  **what exists stays**: her conversations work on both sides, pending requests can be answered (worker).
-- **A hidden admin asks nobody to connect** (worker): her request would come from somebody whose profile
+  **what exists stays**: her conversations work on both sides, pending requests can be answered, groups
+  and chats keep working (worker).
+- **A hidden account asks nobody to connect** (worker): her request would come from somebody whose profile
   cannot be opened.
-- **The flag lives on `accounts`** (worker), next to role, host and ban: a fact about the account that only
-  an admin may hold, private to her and the Orga; a `profiles` column would be readable by every member who
-  sees the row.
+- **The flag lives on `accounts`** (worker), next to role, host and ban: public by default, private to her
+  and the Orga; a `profiles` column would be readable by every member who sees the row.
 
 Decided for weekends from invite codes (the owner's decisions, and the worker's where marked):
 

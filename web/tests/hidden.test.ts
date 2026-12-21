@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createAccount, translateAccountError } from '@/data/account'
+import { ACCOUNT_ERROR_KEYS, createAccount, translateAccountError } from '@/data/account'
 import { createAdmin } from '@/data/admin'
 import { createChat, newClientId } from '@/data/chat'
 import { createConnections } from '@/data/connections'
@@ -8,19 +8,20 @@ import { createMembers, MEMBER_UNAVAILABLE } from '@/data/members'
 import { createProfile } from '@/data/profile'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
-import { sql } from './support/stack'
+import { sql, withHost } from './support/stack'
 
 /**
- * An admin hides her profile from members (spec 4.5, Einstellungen "Für
- * Mitglieder sichtbar"), through the data layer against the real stack. Every
- * rule is covered in full by supabase/tests/hidden_admin_test.sql; here each
- * call a screen makes is walked once, with the German it shows.
+ * Every account is public by default and any account (member, admin or host)
+ * hides and shows itself (spec 4.5, Einstellungen "Für Mitglieder sichtbar"),
+ * through the data layer against the real stack. Every rule is covered in full
+ * by supabase/tests/hidden_admin_test.sql; here each call a screen makes is
+ * walked once, with the German it shows.
  */
 
 /** Made an admin the way the README says: server-side, no token. */
 const makeAdmin = (m: Member) => sql(`update public.accounts set role = 'admin' where id = $1`, [m.id])
 
-describe('hiding an admin', () => {
+describe('hiding a profile', () => {
   let fabi: Member
   let mia: Member
   let lea: Member
@@ -35,13 +36,32 @@ describe('hiding an admin', () => {
     conversationId = await connectMembers(fabi, lea)
   })
 
-  it('is visible by default, and a member cannot hide herself', async () => {
+  it('is visible by default, and a member hides and shows herself', async () => {
     expect(await createAccount(fabi.client).getHidden()).toEqual({ data: false, error: null })
-    expect(await createAccount(mia.client).setHidden(true)).toEqual({
-      data: null,
-      error: 'Ausblenden kann sich nur die Orga.',
+
+    const account = createAccount(mia.client)
+    expect(await account.getHidden()).toEqual({ data: false, error: null })
+    expect(await account.setHidden(true)).toEqual({ data: true, error: null })
+    expect(await account.getHidden()).toEqual({ data: true, error: null })
+    expect((await createMembers(fabi.client).listMapMembers()).data!.some((m) => m.id === mia.id)).toBe(false)
+
+    expect(await account.setHidden(false)).toEqual({ data: false, error: null })
+    expect((await createMembers(fabi.client).listMapMembers()).data!.some((m) => m.id === mia.id)).toBe(true)
+  })
+
+  it('lets the host hide and show herself too', async () => {
+    const hanna = await signUpMember('Hanna Gastgeberin')
+    await completeMember(hanna)
+    await makeAdmin(hanna)
+    await withHost(hanna.id, async () => {
+      const account = createAccount(hanna.client)
+      expect(await account.setHidden(true)).toEqual({ data: true, error: null })
+      expect(await account.getHidden()).toEqual({ data: true, error: null })
+      expect((await createMembers(mia.client).listMapMembers()).data!.some((m) => m.id === hanna.id)).toBe(false)
+
+      expect(await account.setHidden(false)).toEqual({ data: false, error: null })
+      expect((await createMembers(mia.client).listMapMembers()).data!.some((m) => m.id === hanna.id)).toBe(true)
     })
-    expect(await createAccount(mia.client).getHidden()).toEqual({ data: false, error: null })
   })
 
   it('hides the admin from members, and he still sees them', async () => {
@@ -91,11 +111,22 @@ describe('hiding an admin', () => {
     const map = (await createMembers(mia.client).listMapMembers()).data!
     expect(map.some((m) => m.id === fabi.id)).toBe(true)
     expect((await createMembers(mia.client).getMemberProfile(fabi.id)).data?.name).toBe('Fabi Verborgen')
+
+    const log = (await createAdmin(fabi.client).logEntries()).data ?? []
+    expect(
+      log
+        .filter((l) => l.actorId === fabi.id && l.targetId === fabi.id && l.action.startsWith('profile_'))
+        .map((l) => l.action),
+    ).toEqual(['profile_shown', 'profile_hidden'])
   })
 
-  it('has German for the refusals', () => {
-    expect(translateAccountError('host_cannot_hide')).toBe(
-      'Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich erreichen können.',
+  it('has German for the account refusals, without admin-only hiding rules', () => {
+    expect(translateAccountError('account_last_admin')).toBe(
+      'Du bist die einzige Organisatorin. Mach zuerst eine andere zur Admin, dann kannst du dein Konto löschen.',
     )
+    expect(translateAccountError('not_signed_in')).toBe('Bitte melde dich noch einmal an.')
+    expect(translateAccountError('account_banned')).toBe('Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.')
+    expect(ACCOUNT_ERROR_KEYS).not.toContain('admin_only')
+    expect(ACCOUNT_ERROR_KEYS).not.toContain('host_cannot_hide')
   })
 })

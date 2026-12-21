@@ -796,26 +796,18 @@ dabei, als Gastgeberin" instead of her weekends (any she has stay stored, unshow
 over keeps her profile complete; from then on her weekends are the ones she has, like everybody's.
 A member may block her like anybody else; the conversation is then gone for both, as with any block.
 
-### Hiding an admin
+### Hiding a profile (public by default)
 
-An admin may hide her own profile from members without removing it: Einstellungen → Sichtbarkeit →
-"Für Mitglieder sichtbar" (on by default). Useful for the owner's account, which completes a profile to
-try the app with somebody and is hidden again once the app is public. Hidden (`accounts.hidden`, written only
-by `set_profile_hidden(hidden)`) she reads like an unfinished profile to every member and every other
-admin: not on the map, her sheet does not open ("Dieses Profil ist gerade nicht zu sehen."), nobody can
-ask her to connect. She still sees everybody, but asks nobody to connect while hidden. What already exists
-stays: her conversations keep working on both sides (Friends shows her name; her sheet does not open from
-the chat), pending requests to or from her may still be answered or withdrawn, push is unchanged. The Orga
-sees her as before, marked "verborgen", and the Protokoll lists each change.
-
-Members get no switch (`admin_only`), and **the host cannot hide** (`host_cannot_hide`): members must
-always reach her, so her settings show no switch either. Server-side the flag needs the admin role and
-excludes the host (check constraints), so to demote a hidden admin or make her the host, show her first:
-
-```sql
-update public.accounts set hidden = false
-where id = (select id from auth.users where email = 'organizer@example.com');
-```
+Every account — member, admin and host — is public by default and may hide its own profile from members
+without removing it: Einstellungen → Sichtbarkeit → "Für Mitglieder sichtbar" (on by default). Hidden
+(`accounts.hidden`, written only by `set_profile_hidden(hidden)` on the caller's own account) she reads
+like an unfinished profile to every member and every other admin: not on the map, her sheet does not open
+("Dieses Profil ist gerade nicht zu sehen."), nobody can ask her to connect. She still sees everybody, but
+asks nobody to connect while hidden. What already exists stays: her conversations keep working on both
+sides (Friends shows her name; her sheet does not open from the chat), pending requests to or from her may
+still be answered or withdrawn, groups and chats keep working, push is unchanged. The Orga sees her as
+before, marked "verborgen", and the Protokoll lists each change. No role checks remain: a hidden account
+may be demoted to member or made the host without showing itself first.
 
 ### Banning a member
 

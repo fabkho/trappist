@@ -68,6 +68,8 @@ test('deleting her account: gone for good, her messages anonymised for Berit, th
 
   await signInWithSession(page, ida)
   await openSettings(page)
+  await expect(page.getByTestId('settings.visibility')).toBeVisible()
+  await expect(page.getByTestId('settings.visible')).toBeVisible()
   await page.getByTestId('settings.deleteAccount').click()
   await expect(page).toHaveURL(/\/profil\/konto-loeschen$/)
   await expect(page.getByTestId('deleteAccount.what')).toContainText('Gelöschtes Mitglied')

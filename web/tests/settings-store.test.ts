@@ -4,7 +4,7 @@ import { useSessionStore } from '@/stores/session'
 import { useSettingsStore } from '@/stores/settings'
 import { signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
-import { sql } from './support/stack'
+import { sql, withHost } from './support/stack'
 
 /**
  * A switch in Einstellungen is optimistic (stores/settings.ts): it flips at once,
@@ -70,11 +70,8 @@ describe('"Für Mitglieder sichtbar"', () => {
     closeApp()
   })
 
-  const makeAdmin = (m: Member) => sql(`update public.accounts set role = 'admin' where id = $1`, [m.id])
-
   it('that cannot be saved goes back with its sentence, and the database still shows her', async () => {
     const fabi = await signUpMember('Fabi Sichtbar')
-    await makeAdmin(fabi)
     const settings = settingsFor(fabi)
     await settings.loadHidden()
     expect(settings.hidden).toBe(false)
@@ -92,15 +89,31 @@ describe('"Für Mitglieder sichtbar"', () => {
 
   it('hides and shows her again when the database takes it', async () => {
     const fabi = await signUpMember('Fabi Verborgen')
-    await makeAdmin(fabi)
     const settings = settingsFor(fabi)
     await settings.loadHidden()
+    expect(settings.hidden).toBe(false)
 
     await settings.setVisible(false)
     expect(settings.hidden).toBe(true)
     expect(settings.hiddenError).toBeNull()
     await settings.setVisible(true)
     expect(settings.hidden).toBe(false)
+  })
+
+  it('lets the host hide and show herself too', async () => {
+    const nina = await signUpMember('Nina Sichtbar')
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [nina.id])
+    await withHost(nina.id, async () => {
+      const settings = settingsFor(nina)
+      await settings.loadHidden()
+      expect(settings.hidden).toBe(false)
+
+      await settings.setVisible(false)
+      expect(settings.hidden).toBe(true)
+      expect(settings.hiddenError).toBeNull()
+      await settings.setVisible(true)
+      expect(settings.hidden).toBe(false)
+    })
   })
 })
 
