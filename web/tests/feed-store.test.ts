@@ -134,8 +134,8 @@ describe('the Feed store', () => {
     const { store } = await opened(ida)
     const shown = () => store.posts.find((p) => p.id === post.id)!
 
-    // The flag the Orga sets in the Einstellungen (set_profile_hidden is hers alone; the constraint
-    // accounts_hidden_is_admin ties the flag to the role); the policy on feed_reactions then refuses
+    // The flag she sets in the Einstellungen (set_profile_hidden, any account); the policy on
+    // feed_reactions then refuses
     // every write, whatever the post. The audit's one hidden account (2026-10-14, issue 8) read
     // „Deine Reaktion ist nicht angekommen — versuch es noch einmal“ and tapped into a refusal that
     // could not change.

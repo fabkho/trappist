@@ -24,8 +24,8 @@ import { useSettingsStore } from '~/stores/settings'
 // A switch row is the whole control (`role="switch"`), optimistic.
 //
 // Benachrichtigungen (push on this device, then the three switches), Vorschläge („In
-// Vorschlägen erscheinen“, everyone), for an admin who is not the host Sichtbarkeit
-// („Für Mitglieder sichtbar“), Konto (the address beside the eyebrow; edit, blocked
+// Vorschlägen erscheinen“, everyone), Sichtbarkeit („Für Mitglieder sichtbar“, every
+// account), Konto (the address beside the eyebrow; edit, blocked
 // members, the data export, Abmelden), Rechtliches (the in-app legal pages), and „Konto
 // löschen“ alone at the foot in `error` (docs/DESIGN.md §6). Back goes up to /profil.
 // This file is `einstellungen/index.vue` so that `einstellungen/blockiert.vue` is a page
@@ -58,12 +58,11 @@ const updateLine = computed(() =>
   appUpdate.result === 'available' && !appUpdate.installable ? update.settings.status.onItsWay : update.settings.status[appUpdate.result],
 )
 
-// Only an admin may hide her profile, and never the host: members must reach her.
-const canHide = computed(() => orga.isAdmin && !orga.isHost)
+// Every signed-in account may hide its profile: read the flag on mount and whenever the session changes.
 watch(
-  canHide,
-  (can) => {
-    if (can) void store.loadHidden()
+  () => session.user?.id,
+  (id) => {
+    if (id) void store.loadHidden()
   },
   { immediate: true },
 )
@@ -301,8 +300,8 @@ function back() {
         </div>
       </section>
 
-      <!-- Sichtbarkeit: admins only, never the host. -->
-      <section v-if="canHide" data-testid="settings.visibility" aria-labelledby="settings-visibility">
+      <!-- Sichtbarkeit: every signed-in account may hide itself. -->
+      <section data-testid="settings.visibility" aria-labelledby="settings-visibility">
         <div class="flex h-(--size-touch) items-center">
           <h2 id="settings-visibility" class="eyebrow">{{ settings.visibility.heading }}</h2>
         </div>

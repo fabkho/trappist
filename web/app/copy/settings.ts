@@ -35,7 +35,7 @@ export const settings = {
     heading: 'Vorschläge',
   },
 
-  /** Admins only, never the host: whether members see her at all (`accounts.hidden`). */
+  /** Every account: whether members see her at all (`accounts.hidden`). */
   visibility: {
     heading: 'Sichtbarkeit',
     label: 'Für Mitglieder sichtbar',

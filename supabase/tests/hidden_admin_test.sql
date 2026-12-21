@@ -1,25 +1,27 @@
--- An admin hides her profile from members (spec 3, 4.5, 4.6):
+-- Every account is public by default; any account hides itself (spec 3, 4.5, 4.6):
 --   supabase test db
 --
--- set_profile_hidden(hidden) is an admin's, about her own account: a member,
--- a banned admin and the host (who must stay reachable) are refused, a change
--- is written to the Protokoll. Hidden reads like an unfinished profile to
--- every other member and admin (member_visible): off the map, no sheet, no
--- rows through the gate, nobody can ask her to connect. What already exists
--- stays: her conversation with a connected member works both ways, pending
--- requests stay in both inboxes. She still sees everybody, but asks nobody to
--- connect while hidden. The Orga functions show her with `hidden`; her export
--- carries it. Showing her again brings everything back. The seed's host steps
--- aside for the length of the transaction (one host at most).
+-- set_profile_hidden(hidden) belongs to every authenticated, non-banned account
+-- about its own account: a member, an admin and the host may all hide and show
+-- themselves; a banned account, a missing account and nobody signed in are
+-- refused. A change is written to the Protokoll. Hidden reads like an
+-- unfinished profile to every other member and admin (member_visible): off the
+-- map, no sheet, no rows through the gate, nobody can ask her to connect. What
+-- already exists stays: her conversation with a connected member works both
+-- ways, pending requests stay in both inboxes. She still sees everybody, but
+-- asks nobody to connect while hidden. The Orga functions show her with
+-- `hidden`; her export carries it. Showing her again brings everything back.
+-- No role check remains: a hidden admin can be demoted or made the host.
+-- The seed's host steps aside for the length of the transaction (one host at most).
 
 begin;
-select plan(45);
+select plan(59);
 
 create schema if not exists tests;
 
 -- ------------------------------------------------------------------ fixtures
 
-insert into public.invite_codes (code, label, max_uses) values ('HIDDEN', 'hidden admin tests', 20);
+insert into public.invite_codes (code, label, max_uses) values ('HIDDEN', 'hidden account tests', 20);
 
 create or replace function tests.signup(p_email text, p_meta jsonb)
 returns uuid language plpgsql as $$
@@ -86,23 +88,72 @@ insert into public.connections (requester_id, addressee_id) values (:'paula_id',
 
 select is((select hidden from public.accounts where id = :'fabi_id'), false, 'an account is visible by default');
 
+-- A plain member hides and shows herself; the Protokoll records both changes.
 select tests.act_as(:'mia_id');
-select throws_ok($$ select public.set_profile_hidden(true) $$, 'admin_only', 'a member cannot hide herself');
-select is((select count(*)::int from public.map_members() where id = :'fabi_id'), 1,
-  'a member sees the admin on the map while he is visible');
 select throws_ok(format('update public.accounts set hidden = true where id = %L', :'mia_id'),
   '42501', NULL, 'nobody writes the flag directly');
+select is(public.set_profile_hidden(true), true, 'a member hides herself');
+select is((select hidden from public.accounts where id = auth.uid()), true, 'the flag is stored');
+
+reset role;
+select tests.act_as(:'lea_id');
+select is((select count(*)::int from public.map_members() where id = :'mia_id'), 0,
+  'a hidden member is not on another member''s map');
+select is(public.member_visible(:'mia_id'), false, 'member_visible says no for a hidden member');
+
+reset role;
+select tests.act_as(:'mia_id');
+select is(public.set_profile_hidden(false), false, 'a member shows herself again');
+
+reset role;
+select is((select array_agg(action order by id) from public.admin_log where actor_id = :'mia_id'),
+  array['profile_hidden', 'profile_shown'], 'a member''s hide and show are in the Protokoll');
+
+select tests.act_as(:'lea_id');
+select is((select count(*)::int from public.map_members() where id = :'mia_id'), 1,
+  'and she is back on the map');
+
+-- The host may hide and show herself too (no host_cannot_hide).
+reset role;
+select tests.act_as(:'hanna_id');
+select is(public.set_profile_hidden(true), true, 'the host hides herself');
+select is((select hidden from public.accounts where id = auth.uid()), true, 'the host''s flag is stored');
+
+reset role;
+select tests.act_as(:'mia_id');
+select is((select count(*)::int from public.map_members() where id = :'hanna_id'), 0,
+  'a hidden host is not on a member''s map');
+select is(public.member_visible(:'hanna_id'), false, 'nor does her sheet open');
 
 reset role;
 select tests.act_as(:'hanna_id');
-select throws_ok($$ select public.set_profile_hidden(true) $$, 'host_cannot_hide',
-  'the host cannot hide: she must stay reachable');
-select is(public.set_profile_hidden(false), false, 'showing herself is a no-op the host may do');
+select is(public.set_profile_hidden(false), false, 'the host shows herself again');
 
 reset role;
-select tests.act_as(:'bea_id');
-select throws_ok($$ select public.set_profile_hidden(true) $$, 'admin_only', 'a banned admin is refused');
+select is((select array_agg(action order by id) from public.admin_log where actor_id = :'hanna_id'),
+  array['profile_hidden', 'profile_shown'], 'the host''s hide and show are in the Protokoll');
 
+select tests.act_as(:'mia_id');
+select is((select count(*)::int from public.map_members() where id = :'hanna_id'), 1,
+  'and the host is back on the map');
+
+-- A banned account is refused; so are nobody signed in and a missing account.
+reset role;
+select tests.act_as(:'bea_id');
+select throws_ok($$ select public.set_profile_hidden(true) $$, 'account_banned', 'a banned account is refused');
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+select throws_ok($$ select public.set_profile_hidden(true) $$, 'not_signed_in',
+  'a request without auth.uid is refused');
+reset role;
+
+select tests.act_as('99999999-9999-4999-8999-999999999999');
+select throws_ok($$ select public.set_profile_hidden(true) $$, 'not_signed_in',
+  'a missing account is refused');
+
+-- An admin hides himself; null and direct table writes are still refused.
 reset role;
 select tests.act_as(:'fabi_id');
 select throws_ok($$ select public.set_profile_hidden(null) $$, 'profile_hidden_required', 'a null is refused');
@@ -118,13 +169,6 @@ select set_config('request.jwt.claims', '', true);
 select is((select count(*)::int from public.admin_log where actor_id = :'fabi_id' and action = 'profile_hidden'
              and target_id = :'fabi_id' and target_label = 'Fabi'), 1,
   'one Protokoll line, about himself, however often he asks');
-select is((select count(*)::int from public.admin_log where actor_id = :'hanna_id'), 0,
-  'the host''s no-op wrote none');
-
-select throws_ok(format('update public.accounts set role = ''member'' where id = %L', :'fabi_id'),
-  '23514', NULL, 'a hidden admin is not demoted before he is shown again');
-select throws_ok(format('update public.accounts set is_host = true where id = %L', :'fabi_id'),
-  '23514', NULL, 'nor made the host');
 
 -- ------------------------------------------------------ what members see
 
@@ -188,11 +232,26 @@ select is((select hidden from public.admin_members(null, 'admin') where id = :'f
   'the Orga list shows him, marked hidden');
 select is(public.admin_member(:'fabi_id') -> 'hidden', 'true'::jsonb, 'so does his member page');
 select is((select hidden from public.admin_members(null, 'all') where id = :'mia_id'), false,
-  'a member is never hidden');
+  'a member is not hidden after showing herself');
+
+-- ------------------------------------------- role and host changes while hidden
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+select lives_ok(format('update public.accounts set role = ''member'' where id = %L', :'fabi_id'),
+  'a hidden admin is demoted without hiding first');
+select is((select role = 'member' and hidden from public.accounts where id = :'fabi_id'), true,
+  'the demoted account stays hidden');
+select lives_ok(format('update public.accounts set role = ''admin'' where id = %L', :'fabi_id'),
+  'and a hidden member can become an admin again');
+select lives_ok(format('update public.accounts set is_host = (id = %L) where is_host or id = %L',
+                       :'fabi_id', :'fabi_id'),
+  'a hidden admin can be made the host');
+select is((select is_host and hidden from public.accounts where id = :'fabi_id'), true,
+  'and stays hidden as the host');
 
 -- ----------------------------------------------------------- shown again
 
-reset role;
 select tests.act_as(:'fabi_id');
 select is(public.set_profile_hidden(false), false, 'he shows himself again');
 

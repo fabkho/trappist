@@ -1803,16 +1803,15 @@ Vorschläge (everyone):
 - optimistic like the notification switches: it flips at once; only the answer to her latest tap counts. Refused
   (offline) → back to what the database has, and under the group in `error`: "„In Vorschlägen erscheinen“ konnte
   nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
-Sichtbarkeit (admins only, never the host: members must reach her; a member or the host sees no such group):
+Sichtbarkeit (every signed-in account: member, admin or host):
 - one switch row: an eye (crossed out while hidden), "Für Mitglieder sichtbar", the
   switch (on = visible, the default). Under the group, quiet (`caption`, `inkFaint`): "Ausgeblendet sehen dich
   Mitglieder weder auf der Karte noch als Profil. Die Orga sieht dich weiter." While the flag is read: a placeholder in
   place of the switch (her own profile's copy shows meanwhile).
 - optimistic like the notification switches (`createAccount`: `getHidden`, `setHidden`): it flips at once; only the
   answer to her latest tap counts. Refused (offline) → the switch goes back to what the database has and the data
-  layer's sentence shows under the card in `error` (`translateAccountError`: a member "Ausblenden kann sich nur die
-  Orga.", the host "Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich erreichen können.", offline
-  the profile layer's sentence); the next tap clears it. What the database confirms reaches Mein Profil too.
+  layer's sentence shows under the card in `error` (`translateAccountError`, offline the profile layer's
+  sentence); the next tap clears it. What the database confirms reaches Mein Profil too.
 - off (hidden), she reads to members like an unfinished profile: not on the map (not even under a weekend filter),
   the sheet "Dieses Profil ist gerade nicht zu sehen.", nobody can ask her; she still sees everybody but asks nobody
   (Verbinden). Her conversations and pending requests stay on both sides; push is unchanged. Each change is a
@@ -1856,9 +1855,9 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
 `settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
-Flow: `web/e2e/shell.spec.ts` (sign-out); the switches (they persist, „In Vorschlägen erscheinen“ too), the version line and the export file are `web/tests/settings-store.test.ts`, `supabase/tests/notification_prefs_test.sql`, `web/tests/whats-new.test.ts`, `supabase/tests/data_export_test.sql`; an admin hides and
-shows herself, a member's map and sheet follow: `web/tests/hidden.test.ts`, `supabase/tests/hidden_admin_test.sql`; push on this device and off again: `web/tests/push.test.ts`; a refused switch (notifications, Sichtbarkeit, Vorschläge):
-`web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
+Flow: `web/e2e/shell.spec.ts` (sign-out); the switches (they persist, „In Vorschlägen erscheinen“ too), the version line and the export file are `web/tests/settings-store.test.ts`, `supabase/tests/notification_prefs_test.sql`, `web/tests/whats-new.test.ts`, `supabase/tests/data_export_test.sql`; any account (member, admin, host) hides and
+shows itself, a member's map and sheet follow: `web/tests/hidden.test.ts`, `supabase/tests/hidden_admin_test.sql`; a plain member sees and uses the switch: `web/tests/settings-store.test.ts`, `web/e2e/settings.spec.ts`; push on this device and off again: `web/tests/push.test.ts`; a refused switch (notifications, Sichtbarkeit, Vorschläge):
+`web/tests/settings-store.test.ts`; the device row in every state, sign-out deletes the subscription:
 `web/tests/push.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
