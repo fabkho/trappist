@@ -20,7 +20,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `reactions.ts` | The chat's six emoji (`REACTIONS`, `isReaction`), shared by the chat and the Feed. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
-| `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide her profile from members. |
+| `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide an admin's profile from members. |
 | `notifications.ts` | `createNotificationPrefs(client)`: the nine notification toggles (the chat's three, the Feed's six). |
 | `options.ts` | `createOptions(client)`: the genres, drinks and hobbies (the Orga's lists): read, and the Orga's add, rename, move, retire, restore; `offeredOptions`, `choiceOptions`, `optionNames`, the device cache, `translateOptionError`. |
 | `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
@@ -576,7 +576,7 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 - **Protokoll.** `LogEntry = { id, at, actorId, actorName, action, targetId, targetLabel, detail }`;
   `action` one of `LOG_ACTIONS` (`weekend_created`, `weekend_updated`, `weekend_retired`,
   `weekend_restored`, `invite_created`, `invite_revoked`, `member_banned`, `member_unbanned`,
-  `report_resolved`, `profile_hidden`, `profile_shown`: an account hid or showed its own profile, target
+  `report_resolved`, `profile_hidden`, `profile_shown`: an admin hid or showed her own profile, target
   herself; `member_weekend_added`, `member_weekend_removed`: target the member, `detail.weekend_id` and
   `detail.weekend_title`); `option_added`, `option_renamed` (`detail.from`), `options_reordered` (no target;
   one line while the same admin keeps ordering the same list), `option_retired` (`detail.members`),
@@ -613,18 +613,18 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 | `admin_ban_reason_too_long` | Der Grund darf höchstens 500 Zeichen lang sein. |
 | `admin_report_unavailable` | Diese Meldung gibt es nicht mehr. |
 
-## `createAccount(client)` — delete her account, export her data (#21), hide her profile
+## `createAccount(client)` — delete her account, export her data (#21), hide an admin's profile
 
 ```ts
 const account = createAccount(useBackend()!)
 
 deleteAccount(): Promise<Done>                     // photo (Storage API) → rpc delete_my_account → local sign-out
 exportData(): Promise<Loaded<ExportFile>>          // rpc export_my_data → { data, json, filename, mimeType }
-getHidden(): Promise<Loaded<boolean>>               // her own accounts.hidden (false by default)
+getHidden(): Promise<Loaded<boolean>>               // her own accounts.hidden (false for every member)
 setHidden(hidden: boolean): Promise<Loaded<boolean>> // rpc set_profile_hidden → the flag as stored
 ```
 
-- **Hiding** (every account; Einstellungen "Für Mitglieder sichtbar"): hidden, she reads to
+- **Hiding** (admins only, never the host; Einstellungen "Für Mitglieder sichtbar"): hidden, she reads to
   members like an unfinished profile (no map, no sheet, no request to her) and asks nobody herself
   (`connection_requester_hidden`); her conversations and pending requests stay. `getOwnProfile()`
   carries it as `isHidden` for Mein Profil's line.
@@ -650,8 +650,9 @@ setHidden(hidden: boolean): Promise<Loaded<boolean>> // rpc set_profile_hidden �
   (`bookretreats-daten-YYYY-MM-DD.json`, the day in Germany; `exportFilename(date)`).
 
 `translateAccountError(message)`: `account_last_admin` → "Du bist die einzige Organisatorin. Mach
-zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; everything else is the profile
-layer's sentence (`not_signed_in`, `account_banned`, …).
+zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; `admin_only` → "Ausblenden kann sich
+nur die Orga."; `host_cannot_hide` → "Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich
+erreichen können."; everything else is the profile layer's sentence.
 
 ## `createNotificationPrefs(client)` — notification toggles (#21)
 

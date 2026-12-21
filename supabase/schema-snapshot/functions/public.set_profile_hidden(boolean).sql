@@ -8,20 +8,15 @@ declare
   v_uid uuid;
   v_was boolean;
 begin
-  v_uid := auth.uid();
-  if v_uid is null then
-    raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
-  end if;
-  if public.is_banned(v_uid) then
-    raise exception 'account_banned' using errcode = 'insufficient_privilege';
-  end if;
   if p_hidden is null then
     raise exception 'profile_hidden_required' using errcode = 'check_violation';
   end if;
+  -- admin_only for a member, a banned admin and nobody signed in.
+  v_uid := public.require_admin();
 
   select a.hidden into v_was from public.accounts a where a.id = v_uid for update;
-  if not found then
-    raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
+  if p_hidden and public.is_host_account(v_uid) then
+    raise exception 'host_cannot_hide' using errcode = 'check_violation';
   end if;
 
   if v_was is distinct from p_hidden then

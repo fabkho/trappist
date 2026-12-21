@@ -116,7 +116,7 @@ const papier = computed({
           heading="h1"
           testid="profile"
         >
-          <!-- Anyone who hid her profile (Einstellungen): members do not see her. -->
+          <!-- An admin who hid her profile (Einstellungen): members do not see her. -->
           <NuxtLink
             v-if="p.isHidden"
             to="/profil/einstellungen"
