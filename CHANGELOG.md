@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/fabkho/trappist/compare/v1.35.2...v1.36.0) (2026-12-21)
+
+
+### Features
+
+* **profiles:** public by default, every account can hide itself ([#429](https://github.com/fabkho/trappist/issues/429)) ([c179319](https://github.com/fabkho/trappist/commit/c1793193305b5c75ff419b88b371806e09fd8703))
+
 ## [1.35.2](https://github.com/fabkho/trappist/compare/v1.35.1...v1.35.2) (2026-12-20)
 
 
