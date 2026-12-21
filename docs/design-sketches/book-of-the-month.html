@@ -1,0 +1,501 @@
+<!doctype html>
+<!-- Buch des Monats v2 (plan: docs/plans/book-of-the-month.md): a Feed post plus a month-end prompt. Variants to choose from:
+     the prompt (A sheet with her recent books, B full screen, C banner in the Feed), the composer (A one sheet, B two steps),
+     the post in the Feed (A band, B tinted card with a large cover, C editorial quote), each next to a normal book post, and
+     the month's list (core, one variant). Static, drawn on the design-sketches kit (_sketch.css) in the app's tokens; no app
+     code. Rendered by docs/design-sketches/book-of-the-month-shots.mjs (one labelled 390 × 844 phone per PNG, @2x, Papier
+     and Blau) into docs/plans/book-of-the-month/. Names and content are invented. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.row-of-phones { flex-wrap: wrap; gap: 30px; }
+.shot { width: 390px; }
+.shot > .label { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+.shot > .label b { width: 28px; height: 28px; border-radius: 99px; background: #222; color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 600 15px/1 var(--font-sans); flex-shrink: 0; }
+.shot > .label span { font: 600 14px/1.2 var(--font-sans); color: #222; }
+.shot > .label em { font: 500 10px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #777; font-style: normal; margin-left: auto; }
+
+/* chrome (as feed.html / groups.html) */
+.tabbar { position: absolute; left: 50%; bottom: 21px; transform: translateX(-50%); height: 62px; width: 296px; border-radius: 99px; display: flex; align-items: center; justify-content: space-around; padding: 0 8px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); z-index: 5; }
+.tabbar > span { position: relative; width: 56px; height: 52px; display: flex; align-items: center; justify-content: center; color: var(--color-ink-faint); }
+.tabbar svg.i { width: 26px; height: 26px; }
+.tabbar .on { color: var(--color-ink); }
+.tabbar .on svg.i { stroke-width: 1.7; }
+.tabbar .on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 99px; background: var(--color-accent); }
+.tabbar .face { width: 30px; height: 30px; font-size: 10px; }
+.pg { position: absolute; inset: 47px 0 0; overflow: hidden; background: var(--color-surface); }
+.seg { display: flex; height: 34px; border-radius: 99px; background: var(--color-fill-strong); padding: 3px; }
+.seg span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 99px; font-size: var(--text-caption); color: var(--color-ink-muted); white-space: nowrap; }
+.seg span.on { background: var(--color-surface-raised); color: var(--color-ink); box-shadow: var(--elevation-button), inset 0 0 0 .5px var(--color-hairline); font-weight: 500; }
+.seg svg.i { width: 15px; height: 15px; }
+.head-row { display: flex; align-items: flex-end; justify-content: space-between; }
+.compose { width: 40px; height: 40px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-ink); color: var(--color-on-ink); box-shadow: var(--elevation-button); }
+.compose svg.i { width: 20px; height: 20px; stroke-width: 1.7; }
+
+/* a post (FeedPostCard) */
+.feed { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.post { background: var(--color-surface-raised); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline), var(--elevation-raised); padding: var(--spacing-inset); position: relative; overflow: hidden; }
+.who { display: flex; align-items: center; gap: 12px; }
+.who .avatar { width: 36px; height: 36px; font-size: 11px; }
+.who .n { font-family: var(--font-serif); font-style: italic; font-weight: 500; font-size: var(--text-callout); line-height: 20px; }
+.who .m { white-space: nowrap; display: flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: var(--text-meta); line-height: 14px; color: var(--color-ink-faint); }
+.who .m svg.i { width: 12px; height: 12px; }
+.who .dots { margin-left: auto; color: var(--color-ink-faint); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+.who .dots svg.i { width: 22px; height: 22px; }
+.say { font-family: var(--font-serif); font-size: var(--text-callout); line-height: var(--text-callout--line-height); margin-top: 14px; }
+.foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.foot .sp { flex: 1; }
+.chip { white-space: nowrap; height: 30px; border-radius: 99px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 12px; color: var(--color-ink-muted); background: var(--color-fill); box-shadow: inset 0 0 0 .5px var(--color-hairline); }
+.chip.mine { background: var(--color-accent-soft); color: var(--color-accent-ink); box-shadow: none; }
+.chip .e { font-family: system-ui; font-size: 14px; letter-spacing: -2px; }
+.chip svg.i { width: 15px; height: 15px; }
+.chip.ghost { background: transparent; box-shadow: none; color: var(--color-ink-faint); }
+
+/* BookReadingCard */
+.bk { display: flex; gap: 16px; margin-top: 16px; }
+.bk .cover { width: var(--size-cover-lg); }
+.bk .txt { display: flex; flex-direction: column; min-width: 0; padding-top: 2px; }
+.status-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.status-chip svg.i { width: 12px; height: 12px; }
+.bk .t { margin-top: 8px; }
+.stars { color: var(--color-accent); letter-spacing: .12em; font-size: var(--text-body-large); line-height: 24px; }
+.bk .stars { margin-top: auto; padding-top: 12px; }
+.verdict { margin-top: 16px; padding-left: 16px; box-shadow: inset 1px 0 0 var(--color-accent); font-family: var(--font-serif); font-style: italic; font-size: var(--text-callout); line-height: var(--text-callout--line-height); }
+
+/* the stack of faces (UiAvatarStack) */
+.stack { display: inline-flex; }
+.stack .avatar { width: 26px; height: 26px; font-size: 9px; box-shadow: 0 0 0 2px var(--color-surface-sheet), inset 0 0 0 .5px var(--color-hairline-strong); }
+.stack .avatar + .avatar { margin-left: -7px; }
+.stack.raised .avatar { box-shadow: 0 0 0 2px var(--color-surface-raised), inset 0 0 0 .5px var(--color-hairline-strong); }
+.stack.room .avatar { box-shadow: 0 0 0 2px var(--color-surface), inset 0 0 0 .5px var(--color-hairline-strong); }
+.stack.soft .avatar { box-shadow: 0 0 0 2px var(--color-accent-soft), inset 0 0 0 .5px var(--color-hairline-strong); }
+
+/* sheets */
+.sheetp { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-surface-sheet); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--elevation-sheet); z-index: 7; overflow: hidden; }
+.sheet-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 52px; padding: 0 var(--spacing-md); }
+.sheet-bar .c { justify-self: start; color: var(--color-ink-muted); font-size: var(--text-body); }
+.sheet-bar .t { font-weight: 600; font-size: var(--text-body); }
+.sheet-bar .a { justify-self: end; color: var(--color-accent-ink); font-weight: 600; font-size: var(--text-body); }
+.sheet-bar .a.off { color: var(--color-ink-ghost); }
+.scrim { z-index: 6; }
+
+/* prompt A: the sheet's quick picks */
+.picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.pick { display: flex; flex-direction: column; gap: 6px; }
+.pick .cover { width: 100%; }
+.pick .cover.slot { border: none; background: var(--color-fill); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); flex-direction: column; gap: 6px; color: var(--color-ink-muted); font-size: var(--text-caption); }
+.pick .cover.slot svg.i { width: 22px; height: 22px; }
+.pick .pt { font-size: var(--text-caption); line-height: 16px; color: var(--color-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* prompt B: the fan of covers */
+.fan { position: relative; height: 196px; width: 100%; }
+.fan .cover { position: absolute; width: 104px; top: 22px; }
+.fan .f1 { left: calc(50% - 132px); transform: rotate(-9deg); top: 34px; }
+.fan .f2 { left: calc(50% - 52px); z-index: 2; width: 116px; top: 10px; }
+.fan .f3 { left: calc(50% + 32px); transform: rotate(8deg); top: 34px; }
+
+/* prompt C: the banner */
+.banner { background: var(--color-accent-soft); border-radius: var(--radius-lg); padding: 14px; display: flex; gap: 12px; align-items: flex-start; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline); }
+.banner .ic { width: 40px; height: 40px; border-radius: 99px; background: var(--color-surface-raised); display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent-ink); flex-shrink: 0; box-shadow: inset 0 0 0 .5px var(--color-hairline); }
+.banner .ic svg.i { width: 22px; height: 22px; }
+.banner .x { color: var(--color-ink-faint); width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; margin: -4px -4px 0 0; }
+
+/* composer */
+.bookrow { display: flex; align-items: center; gap: 12px; min-height: var(--size-row); padding: 8px 16px; border-radius: var(--radius-md); background: var(--color-fill); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
+.bookrow .cover { width: var(--size-cover-sm); }
+.bigstars { display: flex; margin-left: -6px; }
+.bigstars span { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--text-title); color: var(--color-accent); }
+.counter { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); align-self: flex-end; }
+.note { font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-ink-muted); }
+.steps { display: flex; gap: 6px; justify-content: center; }
+.steps i { width: 6px; height: 6px; border-radius: 99px; background: var(--color-ink-ghost); }
+.steps i.on { background: var(--color-ink); }
+.searchfield { height: 44px; border-radius: 99px; background: var(--color-fill-strong); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--color-ink-faint); font-size: var(--text-body); }
+.res { display: flex; align-items: center; gap: 12px; padding: 10px 0; position: relative; }
+.res + .res::before { content: ''; position: absolute; top: 0; left: 52px; right: 0; height: .5px; background: var(--color-hairline); }
+.res .cover { width: var(--size-cover-sm); }
+
+/* post A: the band */
+.post.band { padding-top: 0; }
+.band-head { margin: 0 calc(-1 * var(--spacing-inset)) 14px; padding: 9px var(--spacing-inset); background: var(--color-accent-soft); display: flex; align-items: center; gap: 6px; color: var(--color-accent-ink); }
+.band-head svg.i { width: 15px; height: 15px; }
+.band-head .more { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-sans); font-size: var(--text-caption); letter-spacing: 0; text-transform: none; font-weight: 500; }
+.band-head .more svg.i { width: 14px; height: 14px; }
+
+/* post B: tinted, large cover */
+.post.lit { background: var(--color-accent-soft); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), var(--elevation-raised); }
+.lit-body { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 14px; }
+.lit-body .cover { width: 116px; }
+.lit-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; background: var(--color-surface-raised); color: var(--color-accent-ink); box-shadow: inset 0 0 0 .5px var(--color-hairline); }
+.lit-chip svg.i { width: 13px; height: 13px; }
+.lit-more { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: var(--stroke-hairline) solid var(--color-hairline-strong); font-size: var(--text-caption); font-weight: 500; color: var(--color-ink-muted); }
+.lit-more svg.i { width: 14px; height: 14px; }
+
+/* post C: editorial */
+.post.ed { box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), var(--elevation-raised); padding: 18px 18px 14px; }
+.ed .kicker { display: flex; align-items: center; gap: 6px; color: var(--color-accent-ink); }
+.ed .kicker svg.i { width: 15px; height: 15px; }
+.ed .pull { font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: var(--text-title); line-height: 1.22; letter-spacing: -0.01em; margin-top: 12px; text-indent: -0.4em; }
+.ed .bookline { display: flex; gap: 14px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: var(--stroke-hairline) solid var(--color-hairline-strong); }
+.ed .bookline .cover { width: var(--size-cover-md); }
+.ed .byline { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.ed .byline .avatar { width: 28px; height: 28px; font-size: 9px; }
+
+/* month list */
+.mrow { display: flex; gap: 12px; padding: 12px 0; position: relative; align-items: center; }
+.mrow + .mrow::before { content: ''; position: absolute; top: 0; left: 52px; right: 0; height: .5px; background: var(--color-hairline); }
+.mrow .cover { width: var(--size-cover-sm); }
+.mrow .n { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-ink-muted); }
+.mrow .mine { color: var(--color-accent-ink); font-size: var(--text-caption); font-weight: 500; }
+</style>
+</head>
+<body>
+<h1>Buch des Monats v2 · Varianten zur Auswahl</h1>
+<p class="intro">Ein Feed-Beitrag statt einer eigenen Seite: In den letzten drei Tagen eines Monats fragt die App einmal, welches Buch sie den anderen empfiehlt; daraus wird ein hervorgehobener Buch-Beitrag „Buch des Monats Oktober“. Plan: docs/plans/book-of-the-month.md. Statisch, in den Tokens der App; Namen und Inhalte erfunden.</p>
+
+<!-- ================================================================== PROMPT -->
+<section class="variant">
+<h2>Die Frage am Monatsende</h2>
+<p class="what">Erscheint ab dem drittletzten Tag des Monats beim Öffnen der App, einmal, nie über einem anderen Sheet. „Später“: morgen wieder. „Diesen Monat nicht“: Ruhe bis zum nächsten Monat, auf allen Geräten.</p>
+<div class="row-of-phones">
+
+<div class="shot" id="prompt-a"><div class="label"><b>A</b><span>Frage · Sheet mit ihren letzten Büchern</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <p class="eyebrow" style="margin-top:14px">Donnerstag, 29. Oktober</p>
+      <div class="head-row" style="margin-top:2px"><h1 class="large-title">Feed</h1><span class="compose"><i data-i="pencil"></i></span></div>
+      <div class="seg" style="margin-top:14px"><span class="on">Alle</span><span><i data-i="people"></i>Nur Freunde</span></div>
+      <div class="feed">
+        <article class="post">
+          <div class="who"><span class="avatar">BK</span><div><div class="n">Berit</div><div class="m">vor 3 Std · <i data-i="globe"></i> Alle</div></div><span class="dots"><i data-i="more"></i></span></div>
+          <p class="say">Wer hat Lust, im November „Effi Briest“ zusammen zu lesen? Zwei Kapitel pro Woche.</p>
+        </article>
+      </div>
+    </div></div>
+    <div class="scrim"></div>
+    <div class="sheetp" style="height:560px">
+      <div class="grabber"></div>
+      <div style="padding:22px var(--spacing-screen) 0">
+        <p class="eyebrow accent-ink">Oktober · noch 3 Tage</p>
+        <h2 class="serif" style="font-weight:500;font-size:var(--text-title);line-height:var(--text-title--line-height);margin-top:6px">Dein Buch des Monats</h2>
+        <p class="subhead muted" style="margin-top:8px">Der Oktober ist fast vorbei. Welches Buch hat dich diesen Monat am meisten begeistert? Empfiehl es den anderen.</p>
+        <p class="eyebrow" style="margin-top:22px">Zuletzt bei dir im Feed</p>
+        <div class="picks" style="margin-top:10px">
+          <div class="pick"><span class="cover c-evelyn"></span><span class="pt">Die sieben Männer der Evelyn Hugo</span></div>
+          <div class="pick"><span class="cover c-daisy"></span><span class="pt">Daisy Jones &amp; The Six</span></div>
+          <div class="pick"><span class="cover c-verity"></span><span class="pt">Verity</span></div>
+          <div class="pick"><span class="cover slot"><i data-i="search"></i>Suchen</span><span class="pt">Anderes Buch</span></div>
+        </div>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:34px;padding:0 var(--spacing-screen)" class="col g4">
+        <span class="btn plain block">Später</span>
+        <span class="btn plain md block" style="color:var(--color-ink-faint)">Diesen Monat nicht</span>
+      </div>
+      <div class="home"></div>
+    </div>
+  </div>
+</div>
+
+<div class="shot" id="prompt-b"><div class="label"><b>B</b><span>Frage · ganzer Bildschirm</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg" style="background:var(--color-surface-raised)">
+      <div class="topbar" style="justify-content:flex-end"><span class="round"><i data-i="close"></i></span></div>
+      <div class="page col center tc" style="padding-top:18px">
+        <div class="fan"><span class="cover c-stolz f1"></span><span class="cover c-evelyn f2"></span><span class="cover c-homo-faber f3"></span></div>
+        <p class="eyebrow accent-ink" style="margin-top:22px">Buch des Monats · Oktober</p>
+        <h2 class="serif" style="font-weight:500;font-size:var(--text-display);line-height:var(--text-display--line-height);letter-spacing:var(--text-display--letter-spacing);margin-top:10px">Der Oktober ist<br>fast vorbei.</h2>
+        <p class="body-large muted" style="margin-top:14px;max-width:320px">Welches Buch hat dich diesen Monat am meisten begeistert? Empfiehl es den anderen, mit Sternen und einem Satz, warum.</p>
+        <div class="flex center g8" style="margin-top:22px"><span class="stack raised"><span class="avatar">MR</span><span class="avatar">LS</span><span class="avatar">SG</span></span><span class="caption muted">Mira, Lena und 9 weitere haben schon geteilt</span></div>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:34px;padding:0 var(--spacing-screen)" class="col g8">
+        <span class="btn primary block">Mein Buch auswählen</span>
+        <span class="btn plain block">Später</span>
+        <span class="btn plain md block" style="color:var(--color-ink-faint)">Diesen Monat nicht</span>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+<div class="shot" id="prompt-c"><div class="label"><b>C</b><span>Frage · Banner oben im Feed</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <p class="eyebrow" style="margin-top:14px">Donnerstag, 29. Oktober</p>
+      <div class="head-row" style="margin-top:2px"><h1 class="large-title">Feed</h1><span class="compose"><i data-i="pencil"></i></span></div>
+      <div class="seg" style="margin-top:14px"><span class="on">Alle</span><span><i data-i="people"></i>Nur Freunde</span></div>
+      <div class="feed">
+        <div class="banner">
+          <span class="ic"><i data-i="award"></i></span>
+          <div class="grow col">
+            <span class="eyebrow accent-ink">Oktober · noch 3 Tage</span>
+            <span class="serif" style="font-weight:500;font-size:var(--text-headline);line-height:22px;margin-top:4px">Dein Buch des Monats?</span>
+            <span class="caption muted" style="margin-top:2px">Empfiehl den anderen das Buch, das dich diesen Monat am meisten begeistert hat.</span>
+            <div class="flex center g8" style="margin-top:12px"><span class="btn primary sm">Buch auswählen</span><span class="btn plain sm">Diesen Monat nicht</span></div>
+          </div>
+          <span class="x"><i data-i="close"></i></span>
+        </div>
+        <article class="post">
+          <div class="who"><span class="avatar">MR</span><div><div class="n">Mira</div><div class="m">vor 1 Std · <i data-i="globe"></i> Alle</div></div><span class="dots"><i data-i="more"></i></span></div>
+          <div class="bk"><span class="cover c-evelyn"></span><div class="txt">
+            <span class="eyebrow status-chip" style="color:var(--color-accent-ink)"><i data-i="award"></i>Buch des Monats</span>
+            <span class="book-title t">Die sieben Männer der Evelyn Hugo</span><span class="muted">Taylor Jenkins Reid</span>
+          </div></div>
+          <p class="say">In zwei Nächten gelesen. Evelyn ist die beste Erzählerin, die mir dieses Jahr begegnet ist.</p>
+        </article>
+      </div>
+    </div></div>
+    <div class="tabbar glass"><span><i data-i="map"></i></span><span><i data-i="people"></i></span><span class="on"><i data-i="feed"></i></span><span><span class="avatar face">IL</span></span></div><div class="home"></div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ================================================================== COMPOSER -->
+<section class="variant">
+<h2>Das Teilen</h2>
+<p class="what">Buch aus der Buchsuche (mit unserem Cover), ihre Sterne, ein kurzes „Warum“. Sichtbar für alle Mitglieder.</p>
+<div class="row-of-phones">
+
+<div class="shot" id="composer-a"><div class="label"><b>A</b><span>Teilen · ein Sheet</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page"><p class="eyebrow" style="margin-top:14px">Donnerstag, 29. Oktober</p><h1 class="large-title">Feed</h1></div></div>
+    <div class="scrim"></div>
+    <div class="sheetp" style="top:58px">
+      <div class="grabber"></div>
+      <div class="sheet-bar"><span class="c">Abbrechen</span><span class="t">Buch des Monats</span><span class="a">Teilen</span></div>
+      <div class="col" style="padding:6px var(--spacing-screen) 0;gap:22px">
+        <p class="subhead muted">Dein Buch des Monats Oktober. Es steht im Feed, hervorgehoben, für alle Mitglieder.</p>
+        <section class="col g8">
+          <h3 class="eyebrow">Buch</h3>
+          <div class="bookrow"><span class="cover c-evelyn"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Die sieben Männer der Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid</span></span><span class="btn quiet sm">Ändern</span></div>
+        </section>
+        <section class="col g4">
+          <h3 class="eyebrow">Deine Bewertung</h3>
+          <div class="bigstars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+        </section>
+        <section class="col g8">
+          <h3 class="eyebrow">Warum dieses Buch?</h3>
+          <div class="textarea">
+            <p class="serif callout">In zwei Nächten gelesen. Evelyn ist die beste Erzählerin, die mir dieses Jahr begegnet ist.<span class="caret"></span></p>
+            <span class="counter">91 / 280</span>
+          </div>
+          <p class="note">Das Buch und die Sterne bleiben, wie sie sind; dein „Warum“ kannst du später bearbeiten. Ein anderes Buch: löschen und bis 31. Oktober neu teilen.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shot" id="composer-b1"><div class="label"><b>B</b><span>Teilen · zwei Schritte (1/2: Buch)</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page"><p class="eyebrow" style="margin-top:14px">Donnerstag, 29. Oktober</p><h1 class="large-title">Feed</h1></div></div>
+    <div class="scrim"></div>
+    <div class="sheetp" style="top:58px">
+      <div class="grabber"></div>
+      <div class="sheet-bar"><span class="c">Abbrechen</span><span class="t">Buch des Monats</span><span class="a off">Weiter</span></div>
+      <div class="col" style="padding:6px var(--spacing-screen) 0;gap:18px">
+        <h2 class="serif" style="font-weight:500;font-size:var(--text-title);line-height:var(--text-title--line-height)">Welches Buch war es?</h2>
+        <div class="searchfield"><i data-i="search"></i><span style="color:var(--color-ink)">evelyn</span><span class="caret"></span></div>
+        <section>
+          <h3 class="eyebrow" style="margin-bottom:4px">Aus deinen Beiträgen</h3>
+          <div class="res"><span class="cover c-evelyn"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Die sieben Männer der Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid · „Gerade beendet“, 12.10.</span></span></div>
+        </section>
+        <section>
+          <h3 class="eyebrow" style="margin-bottom:4px">Buchsuche</h3>
+          <div class="res"><span class="cover c-evelyn"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Die sieben Männer der Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid · 2021</span></span></div>
+          <div class="res"><span class="cover cloth" style="background:var(--color-cloth3)"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">The Seven Husbands of Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid · 2017</span></span></div>
+          <div class="res"><span class="cover cloth" style="background:var(--color-cloth5)"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Evelyn und die Liebe</span><span class="caption muted">Anne Berg · 2019</span></span></div>
+          <div class="res"><span class="cover slot" style="border:none;background:var(--color-fill);width:var(--size-cover-sm)"><i data-i="pencil" style="width:16px;height:16px"></i></span><span class="grow col"><span style="font-size:var(--text-callout);line-height:20px">„evelyn“ so eintragen</span><span class="caption muted">Ohne Cover, Autorin kannst du ergänzen</span></span></div>
+        </section>
+      </div>
+      <div class="steps" style="position:absolute;left:0;right:0;bottom:34px"><i class="on"></i><i></i></div>
+      <div class="home"></div>
+    </div>
+  </div>
+</div>
+
+<div class="shot" id="composer-b2"><div class="label"><b>B</b><span>Teilen · zwei Schritte (2/2: Sterne, Warum)</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page"><p class="eyebrow" style="margin-top:14px">Donnerstag, 29. Oktober</p><h1 class="large-title">Feed</h1></div></div>
+    <div class="scrim"></div>
+    <div class="sheetp" style="top:58px">
+      <div class="grabber"></div>
+      <div class="sheet-bar"><span class="c flex center g4"><i data-i="back" style="width:18px;height:18px"></i>Buch</span><span class="t">Buch des Monats</span><span class="a">Teilen</span></div>
+      <div class="col center tc" style="padding:10px var(--spacing-screen) 0">
+        <span class="cover c-evelyn" style="width:var(--size-cover-xl)"></span>
+        <span class="book-title" style="margin-top:14px">Die sieben Männer der Evelyn Hugo</span>
+        <span class="muted">Taylor Jenkins Reid</span>
+        <div class="bigstars" style="margin:12px 0 0 0"><span>★</span><span>★</span><span>★</span><span>★</span><span>☆</span></div>
+        <span class="caption faint">4 von 5 Sternen</span>
+      </div>
+      <div class="col g8" style="padding:18px var(--spacing-screen) 0">
+        <h3 class="eyebrow">Warum empfiehlst du es?</h3>
+        <div class="textarea">
+          <p class="serif callout ghost" style="color:var(--color-ink-faint)">Was hat dich gepackt? Ein, zwei Sätze für die anderen.</p>
+          <span class="counter">0 / 280</span>
+        </div>
+      </div>
+      <div class="steps" style="position:absolute;left:0;right:0;bottom:34px"><i></i><i class="on"></i></div>
+      <div class="home"></div>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ================================================================== POST -->
+<section class="variant">
+<h2>Der Beitrag im Feed</h2>
+<p class="what">Oben der Buch-des-Monats-Beitrag, darunter zum Vergleich ein normaler Buch-Beitrag („Gerade beendet“). VoiceOver liest den Beitrag als „Mira, Buch des Monats Oktober: Die sieben Männer der Evelyn Hugo …“.</p>
+<div class="row-of-phones">
+
+<!-- the normal post, shared by the three -->
+<template id="normal">
+  <article class="post">
+    <div class="who"><span class="avatar">LS</span><div><div class="n">Lena</div><div class="m">vor 2 Std · <i data-i="globe"></i> Alle</div></div><span class="dots"><i data-i="more"></i></span></div>
+    <div class="bk"><span class="cover c-stolz"></span><div class="txt">
+      <span class="eyebrow status-chip" style="color:var(--color-accent-ink)"><i data-i="check"></i>Gerade beendet</span>
+      <span class="book-title t">Stolz und Vorurteil</span><span class="muted">Jane Austen</span>
+      <span class="stars">★★★★☆</span>
+    </div></div>
+    <p class="verdict">Zum dritten Mal, und Elizabeth wird nicht alt.</p>
+    <div class="foot"><span class="chip"><span class="e">❤️</span>4</span><span class="chip ghost"><i data-i="chat"></i>2</span><span class="sp"></span><span class="chip ghost"><i data-i="heart"></i></span></div>
+  </article>
+</template>
+
+<div class="shot" id="post-a"><div class="label"><b>A</b><span>Beitrag · Band oben</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <div class="feed" style="margin-top:8px">
+        <article class="post band">
+          <div class="band-head eyebrow"><i data-i="award"></i>Buch des Monats · Oktober<span class="more">Alle 12<i data-i="chevron"></i></span></div>
+          <div class="who"><span class="avatar">MR</span><div><div class="n">Mira</div><div class="m">vor 1 Std · <i data-i="globe"></i> Alle</div></div><span class="dots"><i data-i="more"></i></span></div>
+          <div class="bk"><span class="cover c-evelyn"></span><div class="txt">
+            <span class="book-title t" style="margin-top:2px">Die sieben Männer der Evelyn Hugo</span><span class="muted">Taylor Jenkins Reid</span>
+            <span class="stars">★★★★★</span>
+          </div></div>
+          <p class="say">In zwei Nächten gelesen. Evelyn ist die beste Erzählerin, die mir dieses Jahr begegnet ist.</p>
+          <div class="foot"><span class="chip mine"><span class="e">❤️📚</span>9</span><span class="chip ghost"><i data-i="chat"></i>3</span><span class="sp"></span><span class="chip ghost"><i data-i="heart"></i></span></div>
+        </article>
+        <slot data-normal></slot>
+      </div>
+    </div></div>
+    <div class="tabbar glass"><span><i data-i="map"></i></span><span><i data-i="people"></i></span><span class="on"><i data-i="feed"></i></span><span><span class="avatar face">IL</span></span></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot" id="post-b"><div class="label"><b>B</b><span>Beitrag · getönte Karte, großes Cover</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <div class="feed" style="margin-top:8px">
+        <article class="post lit">
+          <div class="who"><span class="avatar">MR</span><div><div class="n">Mira</div><div class="m">vor 1 Std · <i data-i="globe"></i> Alle</div></div><span class="dots"><i data-i="more"></i></span></div>
+          <div class="lit-body">
+            <span class="eyebrow lit-chip"><i data-i="award"></i>Buch des Monats · Oktober</span>
+            <span class="cover c-evelyn" style="margin-top:14px"></span>
+            <span class="book-title" style="margin-top:12px">Die sieben Männer der Evelyn Hugo</span>
+            <span class="muted">Taylor Jenkins Reid</span>
+            <span class="stars" style="margin-top:6px">★★★★★</span>
+            <p class="serif italic callout" style="margin-top:10px;max-width:300px">„In zwei Nächten gelesen. Evelyn ist die beste Erzählerin, die mir dieses Jahr begegnet ist.“</p>
+          </div>
+          <div class="foot"><span class="chip mine"><span class="e">❤️📚</span>9</span><span class="chip ghost"><i data-i="chat"></i>3</span><span class="sp"></span><span class="chip ghost"><i data-i="heart"></i></span></div>
+        </article>
+        <slot data-normal></slot>
+      </div>
+    </div></div>
+    <div class="tabbar glass"><span><i data-i="map"></i></span><span><i data-i="people"></i></span><span class="on"><i data-i="feed"></i></span><span><span class="avatar face">IL</span></span></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot" id="post-c"><div class="label"><b>C</b><span>Beitrag · Editorial mit Zitat</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <div class="feed" style="margin-top:8px">
+        <article class="post ed">
+          <div class="kicker"><i data-i="award"></i><span class="eyebrow" style="color:inherit">Miras Buch des Monats · Oktober</span><span class="dots" style="margin-left:auto;color:var(--color-ink-faint);margin-right:-6px"><i data-i="more" style="width:22px;height:22px"></i></span></div>
+          <p class="pull">„In zwei Nächten gelesen. Evelyn ist die beste Erzählerin, die mir dieses Jahr begegnet ist.“</p>
+          <div class="bookline"><span class="cover c-evelyn"></span><div class="col grow">
+            <span class="book-title" style="font-size:var(--text-headline);line-height:22px">Die sieben Männer der Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid</span>
+            <span class="stars" style="margin-top:6px">★★★★★</span>
+          </div></div>
+          <div class="byline"><span class="avatar">MR</span><span class="serif italic" style="font-weight:500">Mira</span><span class="meta nowrap" style="text-transform:none">vor 1 Std</span><span class="sp" style="flex:1"></span><span class="chip mine"><span class="e">❤️📚</span>9</span><span class="chip ghost"><i data-i="chat"></i>3</span></div>
+        </article>
+        <slot data-normal></slot>
+      </div>
+    </div></div>
+    <div class="tabbar glass"><span><i data-i="map"></i></span><span><i data-i="people"></i></span><span class="on"><i data-i="feed"></i></span><span><span class="avatar face">IL</span></span></div><div class="home"></div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ================================================================== MONTH LIST -->
+<section class="variant">
+<h2>Die Bücher des Monats (Kern, eine Variante)</h2>
+<p class="what">Ein Tipp auf das Band/Abzeichen eines Buch-des-Monats-Beitrags öffnet die Liste des Monats: jedes Buch einmal, das meistgenannte zuerst, mit den Gesichtern; ein Tipp auf ein Buch zeigt die Beiträge dazu.</p>
+<div class="row-of-phones">
+
+<div class="shot" id="month-list"><div class="label"><b>D</b><span>Die Bücher des Monats Oktober (Sheet)</span><em class="theme"></em></div>
+  <div class="phone"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page"><p class="eyebrow" style="margin-top:14px">Samstag, 31. Oktober</p><h1 class="large-title">Feed</h1></div></div>
+    <div class="scrim"></div>
+    <div class="sheetp" style="top:110px">
+      <div class="grabber"></div>
+      <div class="sheet-bar"><span></span><span class="t">Bücher des Monats</span><span class="a">Fertig</span></div>
+      <div style="padding:4px var(--spacing-screen) 0">
+        <p class="eyebrow accent-ink">Oktober · noch heute</p>
+        <p class="subhead muted" style="margin-top:4px">14 Mitglieder haben ihr Buch des Monats geteilt, 11 verschiedene Bücher.</p>
+        <div style="margin-top:10px">
+          <div class="mrow"><span class="cover c-evelyn"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Die sieben Männer der Evelyn Hugo</span><span class="caption muted">Taylor Jenkins Reid</span><span class="mine" style="margin-top:2px">Auch deins</span></span><span class="col center g4"><span class="stack"><span class="avatar">MR</span><span class="avatar">IL</span><span class="avatar">GR</span></span><span class="n">3×</span></span></div>
+          <div class="mrow"><span class="cover c-stolz"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Stolz und Vorurteil</span><span class="caption muted">Jane Austen</span></span><span class="col center g4"><span class="stack"><span class="avatar">LS</span><span class="avatar">CW</span></span><span class="n">2×</span></span></div>
+          <div class="mrow"><span class="cover c-daisy"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Daisy Jones &amp; The Six</span><span class="caption muted">Taylor Jenkins Reid</span></span><span class="col center g4"><span class="stack"><span class="avatar">SG</span></span><span class="n">1×</span></span></div>
+          <div class="mrow"><span class="cover c-homo-faber"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Homo faber</span><span class="caption muted">Max Frisch</span></span><span class="col center g4"><span class="stack"><span class="avatar">BK</span></span><span class="n">1×</span></span></div>
+          <div class="mrow"><span class="cover c-krieg"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Krieg und Frieden</span><span class="caption muted">Lew Tolstoi</span></span><span class="col center g4"><span class="stack"><span class="avatar">FS</span></span><span class="n">1×</span></span></div>
+          <div class="mrow"><span class="cover c-effi"></span><span class="grow col"><span class="book-title" style="font-size:var(--text-callout);line-height:20px">Effi Briest</span><span class="caption muted">Theodor Fontane</span></span><span class="col center g4"><span class="stack"><span class="avatar">DL</span></span><span class="n">1×</span></span></div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<script>
+for (const slot of document.querySelectorAll('slot[data-normal]')) slot.replaceWith(document.getElementById('normal').content.cloneNode(true))
+const themeName = document.documentElement.dataset.theme === 'blau' ? 'Blau' : 'Papier'
+for (const el of document.querySelectorAll('.label .theme')) el.textContent = themeName
+const I = {
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  chevron: '<path d="m9.5 6 6 6-6 6"/>',
+  map: '<path d="M9 4.5 4 6.3v13.2l5-1.8 6 1.8 5-1.8V4.3l-5 1.8z"/><path d="M9 4.5v13.2M15 6.3v13.2"/>',
+  people: '<circle cx="9.3" cy="8.8" r="3.3"/><path d="M3.8 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M15.4 6.1a3.3 3.3 0 0 1 .3 6.4M17 14.9c2.1.5 3.5 2.3 3.5 4.6"/>',
+  feed: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="M12.5 9h3.5M8 13h8M8 16h5"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+  close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  check: '<path d="m5.5 12.5 4 4L18.5 7.5"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.3 2.4 3.3 5 3.3 8s-1 5.6-3.3 8c-2.3-2.4-3.3-5-3.3-8s1-5.6 3.3-8z"/>',
+  pencil: '<path d="M15 5.5 18.5 9 9 18.5H5.5V15z"/>',
+  chat: '<path d="M4.5 7.5A2.5 2.5 0 0 1 7 5h10a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 17 16H10l-4 3.5V16H7a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M8.5 9h7M8.5 12h4.5"/>',
+  heart: '<path d="M12 19.5s-7.5-4.3-7.5-9A3.9 3.9 0 0 1 12 8.2a3.9 3.9 0 0 1 7.5 2.3c0 4.7-7.5 9-7.5 9z"/>',
+  book: '<path d="M6 4.5h11a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.8A1.8 1.8 0 0 1 5 17.7V5.6A1.1 1.1 0 0 1 6 4.5z"/><path d="M5 17h13"/>',
+  // new (proposal, same grid): a rosette, the month's mark
+  award: '<circle cx="12" cy="9.5" r="5"/><path d="m9.2 13.6-1.7 6.4 4.5-2.3 4.5 2.3-1.7-6.4"/>',
+}
+for (const el of document.querySelectorAll('i[data-i]')) {
+  const svg = `<svg class="i ${el.className}" viewBox="0 0 24 24" aria-hidden="true">${I[el.dataset.i] ?? ''}</svg>`
+  const style = el.getAttribute('style')
+  el.outerHTML = style ? svg.replace('<svg', `<svg style="${style}"`) : svg
+}
+</script>
+</body>
+</html>
